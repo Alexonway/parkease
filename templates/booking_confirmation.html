@@ -150,17 +150,6 @@
                 </div>
             </div>
 
-            <!-- In-Garage Dijkstra Shortest Path Navigation CTA -->
-            <div class="pt-2">
-                <a href="{% url 'dijkstra_navigation' %}?facility_id={{ booking.facility.id }}&target={{ booking.slot.slot_number }}"
-                   class="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white font-semibold rounded-xl shadow-md shadow-emerald-900/10 transition-all hover:scale-[1.01]">
-                    <svg class="w-5 h-5 text-emerald-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"></path>
-                    </svg>
-                    <span>🧭 Navigate to Bay {{ booking.slot.slot_number }} (Dijkstra Shortest Path)</span>
-                </a>
-            </div>
-
         </div>
 
         <!-- Ticket Footer Tear-Off Border -->

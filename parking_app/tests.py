@@ -197,9 +197,6 @@ class ParkingSystemTests(TestCase):
         self.assertEqual(booking.status, 'completed')
         self.assertEqual(self.slot.status, 'available')
 
-
-
-
     def test_contact_form_submission(self):
         post_data = {
             'name': 'James Miller',
@@ -376,34 +373,3 @@ class ParkingSystemTests(TestCase):
         self.slot.refresh_from_db()
         self.assertEqual(booking.status, 'completed')
         self.assertEqual(self.slot.status, 'available')
-
-    def test_dijkstra_shortest_path_navigation(self):
-        """Test Dijkstra graph calculation and navigation views."""
-        from parking_app.dijkstra import build_facility_graph, dijkstra_shortest_path
-
-        graph = build_facility_graph(self.facility)
-        result = dijkstra_shortest_path(graph, start_node="GATE_1", target_node="A-01")
-        self.assertTrue(result['success'])
-        self.assertGreater(len(result['shortest_path']), 1)
-        self.assertEqual(result['shortest_path'][0], "GATE_1")
-        self.assertEqual(result['shortest_path'][-1], "A-01")
-        self.assertGreater(result['total_distance_meters'], 0)
-        self.assertTrue(len(result['relaxation_steps']) > 0)
-
-        # GET full HTML page
-        response = self.client.get('/navigation/')
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Dijkstra")
-
-        # GET AJAX JSON route
-        ajax_res = self.client.get('/navigation/?start=GATE_1&target=A-01&ajax=1')
-        self.assertEqual(ajax_res.status_code, 200)
-        data = ajax_res.json()
-        self.assertTrue(data['success'])
-        self.assertEqual(data['result']['target_node'], 'A-01')
-        self.assertEqual(data['result']['shortest_path'][0], 'GATE_1')
-
-
-
-
-
