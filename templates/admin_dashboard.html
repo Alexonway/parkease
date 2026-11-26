@@ -58,6 +58,27 @@
         </div>
     </div>
 
+    <!-- QR Scanner & Gate Barrier Controller Quick Launch Banner -->
+    <div class="bg-gradient-to-r from-emerald-950 via-forest-950 to-slate-900 text-white rounded-3xl p-6 sm:p-7 border border-emerald-800/40 shadow-classic-lg flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div class="space-y-1.5">
+            <div class="inline-flex items-center space-x-2 px-2.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[11px] font-bold tracking-wide">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                <span>PHYSICAL BARRIER & QR SENSOR SUITE</span>
+            </div>
+            <h3 class="font-classic text-xl font-bold">Admin Working QR Reader & Gate Scanner</h3>
+            <p class="text-xs text-slate-300 max-w-xl">
+                Scan driver tickets using your laptop webcam or mobile camera to automatically verify paid reservations, trigger physical gate barrier check-in, and release occupied bays upon exit.
+            </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+            <a href="{% url 'verify_ticket' %}" class="px-6 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-forest-950 font-bold text-xs shadow-md transition-all flex items-center gap-2">
+                <svg class="w-4 h-4 text-forest-950" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"></path></svg>
+                Launch QR Camera Scanner & Gate
+            </a>
+        </div>
+    </div>
+
     <!-- Live Bookings Real-time Feed -->
     <div class="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-classic space-y-6">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 gap-2">

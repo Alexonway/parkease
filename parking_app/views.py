@@ -403,15 +403,24 @@ def booking_cancel_view(request, reference):
 
 
 def verify_ticket_view(request, reference=None):
-    ref = reference or request.GET.get('reference', '').strip().upper()
+    ref = reference or request.GET.get('reference', '').strip()
     booking = None
     error_msg = None
 
     if ref:
+        # If QR data contains a full URL, extract the booking reference code
+        if '/verify-ticket/' in ref.lower():
+            parts = [p.strip().upper() for p in ref.rstrip('/').split('/') if p.strip()]
+            ref = parts[-1]
+        else:
+            ref = ref.upper()
+        
         try:
-            booking = Booking.objects.select_related('facility', 'slot', 'payment', 'user').get(reference_code=ref)
+            booking = Booking.objects.select_related('facility', 'slot', 'payment', 'user', 'floor').get(reference_code=ref)
         except Booking.DoesNotExist:
             error_msg = f"No booking found with reference code '{ref}'. Please check and try again."
+
+    is_ajax = request.headers.get('x-requested-with') == 'XMLHttpRequest' or request.GET.get('ajax') == '1'
 
     # Staff Gate Check-in / Check-out actions
     if request.method == 'POST' and booking and is_staff_or_admin(request.user):
@@ -420,15 +429,61 @@ def verify_ticket_view(request, reference=None):
             booking.status = 'checked_in'
             booking.checked_in_at = timezone.now()
             booking.save()
-            messages.success(request, f"Vehicle {booking.vehicle_plate} verified & checked in! Gate barrier opened.")
+            msg = f"Vehicle {booking.vehicle_plate} verified & checked in! Gate barrier opened."
+            if is_ajax:
+                return JsonResponse({
+                    'success': True,
+                    'message': msg,
+                    'action': 'check_in',
+                    'new_status': booking.status,
+                    'new_status_display': booking.get_status_display(),
+                    'timestamp': booking.checked_in_at.strftime("%I:%M %p"),
+                })
+            messages.success(request, msg)
         elif action == 'complete':
             booking.status = 'completed'
             booking.checked_out_at = timezone.now()
             booking.save()
             booking.slot.status = 'available'
             booking.slot.save()
-            messages.success(request, f"Parking session completed. Slot {booking.slot.slot_number} released to available pool.")
+            msg = f"Parking session completed. Slot {booking.slot.slot_number} released to available pool."
+            if is_ajax:
+                return JsonResponse({
+                    'success': True,
+                    'message': msg,
+                    'action': 'complete',
+                    'new_status': booking.status,
+                    'new_status_display': booking.get_status_display(),
+                    'timestamp': booking.checked_out_at.strftime("%I:%M %p"),
+                })
+            messages.success(request, msg)
         return redirect('verify_ticket_ref', reference=booking.reference_code)
+
+    # Return AJAX JSON for QR scanner real-time lookup
+    if is_ajax:
+        if not booking:
+            return JsonResponse({'success': False, 'error': error_msg or 'No pass reference found'}, status=404)
+        return JsonResponse({
+            'success': True,
+            'reference': booking.reference_code,
+            'status': booking.status,
+            'status_display': booking.get_status_display(),
+            'guest_name': booking.guest_name,
+            'guest_phone': booking.guest_phone,
+            'vehicle_plate': booking.vehicle_plate,
+            'vehicle_type': str(booking.get_vehicle_type_display),
+            'vehicle_model': booking.vehicle_model or '',
+            'facility_name': booking.facility.name,
+            'slot_number': booking.slot.slot_number,
+            'floor_name': booking.floor.floor_name if booking.floor else 'Ground Deck',
+            'start_time': booking.start_time.strftime("%b %d, %I:%M %p"),
+            'end_time': booking.end_time.strftime("%b %d, %I:%M %p"),
+            'amount': str(booking.total_price),
+            'currency': booking.facility.currency or '₹',
+            'checked_in_at': booking.checked_in_at.strftime("%I:%M %p") if booking.checked_in_at else None,
+            'checked_out_at': booking.checked_out_at.strftime("%I:%M %p") if booking.checked_out_at else None,
+            'is_staff': is_staff_or_admin(request.user),
+        })
 
     context = {
         'reference': ref,

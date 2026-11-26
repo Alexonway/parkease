@@ -310,3 +310,66 @@ class ParkingSystemTests(TestCase):
         sql_content = res_sql.content.decode('utf-8')
         self.assertIn('Aerocity Worldmark SkyDeck Parking (Renovated & Expanded)', sql_content)
         self.assertIn('90.00', sql_content)
+
+    def test_admin_qr_scanner_ajax_workflow(self):
+        # 1. Driver creates a booking
+        start = timezone.now() + timedelta(hours=1)
+        end = start + timedelta(hours=3)
+        booking = Booking.objects.create(
+            user=self.user,
+            guest_name="Vikram Sethi",
+            guest_email="vikram@example.in",
+            guest_phone="+91 98100 12345",
+            facility=self.facility,
+            floor=self.floor,
+            slot=self.slot,
+            vehicle_plate="DL-03-AQ-9999",
+            start_time=start,
+            end_time=end,
+            hourly_rate=Decimal("50.00"),
+            base_price=Decimal("100.00"),
+            service_fee=Decimal("15.00"),
+            tax_amount=Decimal("0.00"),
+            total_price=Decimal("115.00"),
+            status="confirmed",
+        )
+
+        # 2. QR Scanner AJAX lookup with raw reference and full URL
+        res_lookup = self.client.get(f'/verify-ticket/?reference={booking.reference_code}&ajax=1')
+        self.assertEqual(res_lookup.status_code, 200)
+        data = res_lookup.json()
+        self.assertTrue(data['success'])
+        self.assertEqual(data['vehicle_plate'], 'DL-03-AQ-9999')
+        self.assertEqual(data['status'], 'confirmed')
+
+        # Full URL scan support (from driver's QR code)
+        qr_url = f"https://my-domain.run.pinggy-free.link/verify-ticket/{booking.reference_code}/"
+        res_url_lookup = self.client.get(f'/verify-ticket/?reference={qr_url}&ajax=1')
+        self.assertEqual(res_url_lookup.status_code, 200)
+        self.assertEqual(res_url_lookup.json()['reference'], booking.reference_code)
+
+        # 3. Staff check-in action via scanner
+        self.client.login(username="adminuser", password="AdminPassword123!")
+        res_checkin = self.client.post(
+            f'/verify-ticket/?reference={booking.reference_code}&ajax=1',
+            {'gate_action': 'check_in'},
+            headers={'X-Requested-With': 'XMLHttpRequest'}
+        )
+        self.assertEqual(res_checkin.status_code, 200)
+        self.assertEqual(res_checkin.json()['new_status'], 'checked_in')
+        booking.refresh_from_db()
+        self.assertEqual(booking.status, 'checked_in')
+        self.assertIsNotNone(booking.checked_in_at)
+
+        # 4. Staff check-out action via scanner
+        res_checkout = self.client.post(
+            f'/verify-ticket/?reference={booking.reference_code}&ajax=1',
+            {'gate_action': 'complete'},
+            headers={'X-Requested-With': 'XMLHttpRequest'}
+        )
+        self.assertEqual(res_checkout.status_code, 200)
+        self.assertEqual(res_checkout.json()['new_status'], 'completed')
+        booking.refresh_from_db()
+        self.slot.refresh_from_db()
+        self.assertEqual(booking.status, 'completed')
+        self.assertEqual(self.slot.status, 'available')

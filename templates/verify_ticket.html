@@ -1,153 +1,760 @@
 {% extends 'base.html' %}
+{% load static %}
 
-{% block title %}Verify Digital Parking Pass — {{ BRAND_NAME }}{% endblock %}
+{% block title %}Admin QR Gate Scanner & Pass Validator — {{ BRAND_NAME }}{% endblock %}
 
 {% block content %}
-<div class="bg-forest-950 text-white py-10 border-b border-forest-900">
-    <div class="max-w-4xl mx-auto px-4 sm:px-6">
-        <h1 class="font-classic text-3xl font-bold">Gate Barrier & Pass Validator</h1>
-        <p class="text-slate-300 text-sm mt-1">
-            Real-time digital ticket verification for parking attendants, barrier laser sensors, and drivers.
-        </p>
+<!-- Gate Scanner Console Header -->
+<div class="bg-forest-950 text-white py-8 border-b border-forest-900">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+                <div class="inline-flex items-center space-x-2 px-2.5 py-1 rounded bg-forest-900 border border-forest-800 text-emerald-400 text-xs font-semibold">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span>LIVE GATE BARRIER SYSTEM & QR READER</span>
+                </div>
+                <h1 class="font-classic text-2xl sm:text-3xl font-bold mt-2">Admin QR Ticket Scanner</h1>
+                <p class="text-xs text-slate-300 mt-1">
+                    Scan driver QR code passes via camera or upload screenshot to operate real-time vehicle check-in and check-out.
+                </p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5">
+                {% if is_staff %}
+                    <span class="px-3 py-1.5 rounded-xl bg-forest-900 border border-forest-800 text-xs text-emerald-300 font-semibold flex items-center gap-1.5">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>
+                        Operator: {{ request.user.first_name|default:request.user.username }}
+                    </span>
+                    <a href="{% url 'admin_dashboard' %}" class="px-3.5 py-1.5 rounded-xl bg-forest-900 hover:bg-forest-850 border border-forest-750 text-xs text-slate-200 font-semibold transition-colors flex items-center gap-1">
+                        &larr; Admin Dashboard
+                    </a>
+                {% else %}
+                    <a href="{% url 'admin_login' %}" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors flex items-center gap-1.5 shadow-sm">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"></path></svg>
+                        Log in as Admin / Gate Attendant
+                    </a>
+                {% endif %}
+            </div>
+        </div>
     </div>
 </div>
 
-<div class="max-w-3xl mx-auto px-4 sm:px-6 py-10 space-y-8">
-    
-    <!-- Manual Search Box -->
-    <div class="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-classic">
-        <form method="GET" action="{% url 'verify_ticket' %}" class="flex flex-col sm:flex-row gap-3">
-            <div class="flex-grow relative">
-                <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"></path></svg>
-                <input type="text" name="reference" value="{{ reference|default:'' }}" placeholder="Enter Booking Reference (e.g. PK-892401)" required
-                       class="form-input pl-10 uppercase font-mono font-bold tracking-wider">
+<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+
+    <!-- Barrier Status Banner -->
+    <div id="barrier-banner" class="rounded-3xl p-5 sm:p-6 transition-all duration-300 shadow-classic flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-900 text-white border-2 border-slate-800">
+        <div class="flex items-center space-x-4">
+            <div id="barrier-icon-container" class="w-12 h-12 rounded-2xl bg-white/10 flex items-center justify-center text-xl shrink-0">
+                🛑
             </div>
-            <button type="submit" class="px-6 py-2.5 rounded-xl bg-forest-900 text-white font-semibold text-sm hover:bg-forest-950 transition-colors shadow-xs">
-                Validate Pass
+            <div>
+                <span id="barrier-subtext" class="text-[10px] font-bold uppercase tracking-wider block text-slate-400">PHYSICAL BARRIER GATE</span>
+                <h3 id="barrier-title" class="font-classic text-lg sm:text-xl font-bold">
+                    BARRIER ARM CLOSED — READY TO SCAN TICKET
+                </h3>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-3">
+            <label class="flex items-center space-x-2 text-xs font-semibold bg-white/10 px-3 py-1.5 rounded-xl cursor-pointer hover:bg-white/15 transition-colors">
+                <input type="checkbox" id="auto-checkin-toggle" class="rounded text-emerald-600 focus:ring-0">
+                <span>Auto Check-in on Scan</span>
+            </label>
+            <button id="reset-scanner-btn" onclick="resetScannerInterface()" class="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold transition-colors flex items-center gap-1">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                Reset
             </button>
-        </form>
+        </div>
     </div>
 
-    <!-- Error message if not found -->
-    {% if error_msg %}
-        <div class="p-6 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-center space-y-2">
-            <svg class="w-8 h-8 text-rose-500 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
-            <h4 class="font-bold text-sm">Pass Verification Failed</h4>
-            <p class="text-xs">{{ error_msg }}</p>
-        </div>
-    {% endif %}
-
-    <!-- Verification Result Card -->
-    {% if booking %}
-        <div class="bg-white rounded-3xl border-2 {% if booking.status == 'confirmed' %}border-emerald-500{% elif booking.status == 'checked_in' %}border-sky-500{% elif booking.status == 'completed' %}border-slate-300{% else %}border-rose-300{% endif %} overflow-hidden shadow-classic-lg">
-            
-            <!-- Result Banner -->
-            <div class="p-6 {% if booking.status == 'confirmed' %}bg-emerald-600 text-white{% elif booking.status == 'checked_in' %}bg-sky-600 text-white{% elif booking.status == 'completed' %}bg-slate-700 text-white{% else %}bg-rose-600 text-white{% endif %} flex flex-wrap items-center justify-between gap-4">
-                <div class="flex items-center space-x-3">
-                    <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center font-bold text-lg">
-                        {% if booking.status == 'confirmed' %}✓{% elif booking.status == 'checked_in' %}🅿{% elif booking.status == 'completed' %}⌛{% else %}✕{% endif %}
-                    </div>
-                    <div>
-                        <span class="text-[10px] font-bold uppercase tracking-wider block opacity-90">Live System Status</span>
-                        <h3 class="font-classic text-xl font-bold">
-                            {% if booking.status == 'confirmed' %}
-                                VALID RESERVED PASS — AUTHORIZED ENTRY
-                            {% elif booking.status == 'checked_in' %}
-                                VEHICLE CURRENTLY PARKED IN BAY
-                            {% elif booking.status == 'completed' %}
-                                PARKING SESSION COMPLETED
-                            {% else %}
-                                CANCELLED & REFUNDED (INVALID FOR ENTRY)
-                            {% endif %}
-                        </h3>
+    <!-- Main Scanner & Result Layout -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        
+        <!-- Left: QR Reader Panel (Camera / Upload / Manual) -->
+        <div class="lg:col-span-6 space-y-6">
+            <div class="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200 shadow-classic space-y-5">
+                
+                <!-- Tab Controls -->
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <h3 class="font-classic text-lg font-bold text-forest-950 flex items-center gap-2">
+                        <svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"></path></svg>
+                        Scan Pass
+                    </h3>
+                    
+                    <div class="flex rounded-xl bg-slate-100 p-1 text-xs font-semibold">
+                        <button type="button" id="tab-camera-btn" onclick="switchScannerTab('camera')" class="px-3 py-1 rounded-lg bg-white shadow-xs text-forest-950 transition-all">
+                            📷 Camera
+                        </button>
+                        <button type="button" id="tab-file-btn" onclick="switchScannerTab('file')" class="px-3 py-1 rounded-lg text-slate-500 hover:text-slate-900 transition-all">
+                            🖼️ Image File
+                        </button>
+                        <button type="button" id="tab-manual-btn" onclick="switchScannerTab('manual')" class="px-3 py-1 rounded-lg text-slate-500 hover:text-slate-900 transition-all">
+                            ⌨️ Code
+                        </button>
                     </div>
                 </div>
 
-                <div class="text-right">
-                    <span class="font-mono text-sm font-bold bg-black/20 px-3 py-1 rounded-md">
-                        {{ booking.reference_code }}
-                    </span>
+                <!-- TAB 1: Live Camera QR Scanner -->
+                <div id="scanner-camera-container" class="space-y-4">
+                    <div class="relative rounded-2xl overflow-hidden bg-slate-950 aspect-square max-h-[360px] mx-auto border-2 border-slate-800 shadow-inner flex items-center justify-center">
+                        <div id="qr-reader" class="w-full h-full"></div>
+                        
+                        <!-- Overlay placeholder when camera is stopped -->
+                        <div id="camera-idle-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-center p-6 bg-slate-950/90 text-white space-y-3 z-10">
+                            <div class="w-16 h-16 rounded-2xl bg-forest-900/80 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
+                                <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                            </div>
+                            <div>
+                                <h4 class="font-bold text-sm">Gate Camera Scanner Ready</h4>
+                                <p class="text-xs text-slate-400 mt-1 max-w-xs">Click below to activate your webcam or mobile rear camera to scan vehicle passes.</p>
+                            </div>
+                            <button type="button" onclick="startCameraScanner()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all shadow-md flex items-center gap-1.5">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                                Start Live Scanner
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Camera Control Bar -->
+                    <div id="camera-controls" class="hidden flex items-center justify-between gap-3 text-xs">
+                        <select id="camera-select" onchange="changeCamera(this.value)" class="form-input text-xs py-1.5 rounded-xl flex-grow">
+                            <option value="">Selecting Camera...</option>
+                        </select>
+                        <button type="button" onclick="stopCameraScanner()" class="px-4 py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 font-semibold transition-colors shrink-0">
+                            Stop Camera
+                        </button>
+                    </div>
+                </div>
+
+                <!-- TAB 2: Upload QR Image File -->
+                <div id="scanner-file-container" class="hidden space-y-4">
+                    <div class="border-2 border-dashed border-slate-200 hover:border-emerald-500 rounded-2xl p-6 text-center transition-colors bg-slate-50 cursor-pointer" onclick="document.getElementById('qr-file-input').click()">
+                        <input type="file" id="qr-file-input" accept="image/*" class="hidden" onchange="handleQRFileUpload(this.files)">
+                        <div class="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-800 mx-auto flex items-center justify-center mb-3">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                        </div>
+                        <h4 class="font-bold text-sm text-slate-800">Choose QR Code Screenshot or Photo</h4>
+                        <p class="text-xs text-slate-400 mt-1">Upload a driver's mobile ticket screenshot to instantly verify.</p>
+                        <span class="inline-block mt-3 px-3 py-1 rounded-lg bg-white border border-slate-200 text-slate-600 text-[11px] font-semibold">Browse Files</span>
+                    </div>
+                    <div id="file-scan-status" class="text-center text-xs text-slate-500 font-medium"></div>
+                </div>
+
+                <!-- TAB 3: Manual Reference Input -->
+                <div id="scanner-manual-container" class="hidden space-y-3">
+                    <form onsubmit="handleManualReferenceSubmit(event)" class="space-y-3">
+                        <div>
+                            <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Booking Reference Code</label>
+                            <input type="text" id="manual-ref-input" placeholder="e.g. PK-892401" class="form-input uppercase font-mono font-bold tracking-wider text-base" value="{{ reference|default:'' }}">
+                        </div>
+                        <button type="submit" class="w-full py-2.5 rounded-xl bg-forest-900 text-white font-semibold text-xs hover:bg-forest-950 transition-colors shadow-xs">
+                            Validate Booking Reference
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Scanner Instructions Note -->
+                <div class="p-3 bg-slate-50 rounded-2xl border border-slate-100 flex items-start gap-2.5 text-xs text-slate-500">
+                    <svg class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    <span>Point the driver's phone ticket QR pass at the viewfinder. The scanner will automatically detect the pass code, verify payment, and unlock check-in actions.</span>
                 </div>
             </div>
+        </div>
 
-            <!-- Booking Specifications -->
-            <div class="p-6 sm:p-8 space-y-6">
-                <div class="grid grid-cols-2 sm:grid-cols-3 gap-6 text-xs">
-                    <div>
-                        <span class="text-slate-400 font-bold uppercase block text-[10px]">Facility</span>
-                        <p class="font-bold text-slate-800 text-sm mt-0.5">{{ booking.facility.name }}</p>
-                        <p class="text-slate-500">{{ booking.facility.address }}</p>
-                    </div>
+        <!-- Right: Verification Result & Gate Action Panel -->
+        <div class="lg:col-span-6 space-y-6">
+            
+            <!-- Result Card Container -->
+            <div id="result-card-container">
+                {% if booking %}
+                    <!-- Pre-rendered booking from server (e.g. direct URL /verify-ticket/<ref>/) -->
+                    <div class="bg-white rounded-3xl border-2 {% if booking.status == 'confirmed' %}border-emerald-500{% elif booking.status == 'checked_in' %}border-sky-500{% elif booking.status == 'completed' %}border-slate-300{% else %}border-rose-300{% endif %} overflow-hidden shadow-classic-lg animate-fade-in">
+                        <!-- Result Banner -->
+                        <div class="p-5 sm:p-6 {% if booking.status == 'confirmed' %}bg-emerald-600 text-white{% elif booking.status == 'checked_in' %}bg-sky-600 text-white{% elif booking.status == 'completed' %}bg-slate-700 text-white{% else %}bg-rose-600 text-white{% endif %} flex flex-wrap items-center justify-between gap-3">
+                            <div class="flex items-center space-x-3">
+                                <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center font-bold text-lg">
+                                    {% if booking.status == 'confirmed' %}✓{% elif booking.status == 'checked_in' %}🅿{% elif booking.status == 'completed' %}⌛{% else %}✕{% endif %}
+                                </div>
+                                <div>
+                                    <span class="text-[10px] font-bold uppercase tracking-wider block opacity-90">Live System Status</span>
+                                    <h3 class="font-classic text-base sm:text-lg font-bold">
+                                        {% if booking.status == 'confirmed' %}
+                                            VALID RESERVED PASS — AUTHORIZED ENTRY
+                                        {% elif booking.status == 'checked_in' %}
+                                            VEHICLE CURRENTLY PARKED IN BAY
+                                        {% elif booking.status == 'completed' %}
+                                            PARKING SESSION COMPLETED
+                                        {% else %}
+                                            CANCELLED & REFUNDED (INVALID)
+                                        {% endif %}
+                                    </h3>
+                                </div>
+                            </div>
+                            <span class="font-mono text-sm font-bold bg-black/25 px-3 py-1 rounded-md text-white">
+                                {{ booking.reference_code }}
+                            </span>
+                        </div>
 
-                    <div>
-                        <span class="text-slate-400 font-bold uppercase block text-[10px]">Assigned Slot</span>
-                        <p class="font-mono font-bold text-forest-950 text-base mt-0.5">{{ booking.slot.slot_number }}</p>
-                        <p class="text-slate-500">{{ booking.floor.floor_name }}</p>
-                    </div>
-
-                    <div>
-                        <span class="text-slate-400 font-bold uppercase block text-[10px]">Vehicle Registration</span>
-                        <p class="font-mono font-bold text-emerald-700 text-base mt-0.5 uppercase">{{ booking.vehicle_plate }}</p>
-                        <p class="text-slate-500">{{ booking.vehicle_model|default:booking.get_vehicle_type_display }}</p>
-                    </div>
-
-                    <div>
-                        <span class="text-slate-400 font-bold uppercase block text-[10px]">Driver Name</span>
-                        <p class="font-semibold text-slate-800 mt-0.5">{{ booking.guest_name }}</p>
-                        <p class="text-slate-500">{{ booking.guest_phone }}</p>
-                    </div>
-
-                    <div>
-                        <span class="text-slate-400 font-bold uppercase block text-[10px]">Authorized Window</span>
-                        <p class="font-semibold text-slate-800 mt-0.5">{{ booking.start_time|date:"M d, h:i A" }}</p>
-                        <p class="text-slate-500">Until {{ booking.end_time|date:"M d, h:i A" }}</p>
-                    </div>
-
-                    <div>
-                        <span class="text-slate-400 font-bold uppercase block text-[10px]">Payment Verification</span>
-                        <p class="font-bold text-emerald-700 mt-0.5">PAID {{ CURRENCY_SYMBOL }}{{ booking.total_price }}</p>
-                        <p class="text-slate-400 font-mono text-[10px]">{{ booking.payment.transaction_id|default:"VERIFIED" }}</p>
-                    </div>
-                </div>
-
-                <!-- Operator / Staff Actions (Live Gate Control) -->
-                <div class="pt-6 border-t border-slate-100">
-                    {% if is_staff %}
-                        <div class="p-4 rounded-2xl bg-forest-50 border border-forest-200 space-y-3">
-                            <div class="flex items-center justify-between">
-                                <span class="text-xs font-bold text-forest-950 uppercase tracking-wider flex items-center gap-1.5">
-                                    <svg class="w-4 h-4 text-forest-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
-                                    Gate Barrier Control (Staff Console)
-                                </span>
-                                <span class="text-[11px] text-slate-500">Operator: {{ request.user.get_full_name|default:request.user.username }}</span>
+                        <!-- Pass Details Grid -->
+                        <div class="p-6 sm:p-8 space-y-6">
+                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-5 text-xs">
+                                <div>
+                                    <span class="text-slate-400 font-bold uppercase block text-[10px]">Facility</span>
+                                    <p class="font-bold text-slate-800 text-sm mt-0.5">{{ booking.facility.name }}</p>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400 font-bold uppercase block text-[10px]">Assigned Slot</span>
+                                    <p class="font-mono font-bold text-forest-950 text-base mt-0.5">{{ booking.slot.slot_number }}</p>
+                                    <p class="text-slate-500">{{ booking.floor.floor_name|default:'Ground Deck' }}</p>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400 font-bold uppercase block text-[10px]">Vehicle Registration</span>
+                                    <p class="font-mono font-bold text-emerald-700 text-base mt-0.5 uppercase">{{ booking.vehicle_plate }}</p>
+                                    <p class="text-slate-500">{{ booking.vehicle_model|default:booking.get_vehicle_type_display }}</p>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400 font-bold uppercase block text-[10px]">Driver Name</span>
+                                    <p class="font-semibold text-slate-800 mt-0.5">{{ booking.guest_name }}</p>
+                                    <p class="text-slate-500">{{ booking.guest_phone }}</p>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400 font-bold uppercase block text-[10px]">Booking Window</span>
+                                    <p class="font-semibold text-slate-800 mt-0.5">{{ booking.start_time|date:"M d, h:i A" }}</p>
+                                    <p class="text-slate-500">Until {{ booking.end_time|date:"M d, h:i A" }}</p>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400 font-bold uppercase block text-[10px]">Payment Verification</span>
+                                    <p class="font-bold text-emerald-700 mt-0.5">PAID {{ CURRENCY_SYMBOL }}{{ booking.total_price }}</p>
+                                    <span class="px-2 py-0.5 rounded text-[10px] font-bold {% if booking.status == 'confirmed' %}bg-emerald-100 text-emerald-800{% elif booking.status == 'checked_in' %}bg-sky-100 text-sky-800{% elif booking.status == 'completed' %}bg-slate-100 text-slate-700{% else %}bg-rose-100 text-rose-800{% endif %}">
+                                        {{ booking.get_status_display }}
+                                    </span>
+                                </div>
                             </div>
 
-                            <form method="POST" class="flex flex-wrap gap-3">
-                                {% csrf_token %}
-                                {% if booking.status == 'confirmed' %}
-                                    <button type="submit" name="gate_action" value="check_in" 
-                                            class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all shadow-sm flex items-center gap-1.5">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
-                                        Open Barrier & Record Vehicle Entry
-                                    </button>
-                                {% elif booking.status == 'checked_in' %}
-                                    <button type="submit" name="gate_action" value="complete" 
-                                            class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition-all shadow-sm flex items-center gap-1.5">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
-                                        Record Vehicle Exit & Release Slot
-                                    </button>
+                            <!-- Action Zone -->
+                            <div class="pt-5 border-t border-slate-100 space-y-3">
+                                {% if is_staff %}
+                                    <form method="POST">
+                                        {% csrf_token %}
+                                        {% if booking.status == 'confirmed' %}
+                                            <button type="submit" name="gate_action" value="check_in" class="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition-all shadow-md flex items-center justify-center gap-2">
+                                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path></svg>
+                                                OPEN BARRIER & RECORD VEHICLE CHECK-IN
+                                            </button>
+                                        {% elif booking.status == 'checked_in' %}
+                                            <button type="submit" name="gate_action" value="complete" class="w-full py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-sm transition-all shadow-md flex items-center justify-center gap-2">
+                                                <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+                                                OPEN BARRIER & RECORD VEHICLE CHECK-OUT (RELEASE BAY)
+                                            </button>
+                                        {% elif booking.status == 'completed' %}
+                                            <p class="text-xs text-slate-500 text-center font-medium">Session completed. Slot is released.</p>
+                                        {% endif %}
+                                    </form>
                                 {% endif %}
-                            </form>
+                            </div>
                         </div>
-                    {% else %}
-                        <p class="text-xs text-slate-400 text-center">
-                            Are you a facility attendant? <a href="{% url 'login' %}?demo=admin" class="text-emerald-700 font-semibold underline">Log into staff console</a> to operate the physical barrier gate.
-                        </p>
-                    {% endif %}
+                    </div>
+                {% else %}
+                    <!-- Initial Empty / Waiting State -->
+                    <div id="empty-state-card" class="bg-white rounded-3xl p-8 border border-slate-200 shadow-classic text-center space-y-4">
+                        <div class="w-16 h-16 rounded-2xl bg-slate-100 text-slate-400 mx-auto flex items-center justify-center">
+                            <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                        </div>
+                        <div>
+                            <h3 class="font-classic text-xl font-bold text-slate-800">Waiting for Pass</h3>
+                            <p class="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
+                                Scan driver's QR ticket on the left panel. Booking verification and physical barrier controls will appear here.
+                            </p>
+                        </div>
+                    </div>
+                {% endif %}
+            </div>
+
+            <!-- Gate Session History / Shift Log -->
+            <div class="bg-white rounded-3xl p-6 border border-slate-200 shadow-classic space-y-3">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                    <h4 class="font-classic text-sm font-bold text-forest-950 flex items-center gap-1.5">
+                        <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        Shift Gate Activity Log
+                    </h4>
+                    <span id="log-count" class="text-[11px] text-slate-400 font-semibold">0 processed</span>
+                </div>
+
+                <div id="session-log-list" class="divide-y divide-slate-100 text-xs max-h-48 overflow-y-auto space-y-1">
+                    <p id="empty-log-msg" class="text-slate-400 py-3 text-center italic">No passes scanned in this session yet.</p>
                 </div>
             </div>
+
         </div>
-    {% endif %}
+
+    </div>
 
 </div>
+
+<!-- QR Scanner Scripts -->
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+    // Global Scanner State
+    let html5QrCode = null;
+    let isScanning = false;
+    let currentBookingData = null;
+    let sessionLogs = [];
+
+    // Web Audio Chime on Successful Scan
+    function playBeep(success = true) {
+        try {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            
+            if (success) {
+                osc.frequency.setValueAtTime(880, ctx.currentTime); // High pleasant A5 beep
+                gain.gain.setValueAtTime(0.2, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.15);
+                osc.start(ctx.currentTime);
+                osc.stop(ctx.currentTime + 0.15);
+            } else {
+                osc.frequency.setValueAtTime(320, ctx.currentTime); // Low warning buzz
+                gain.gain.setValueAtTime(0.2, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.25);
+                osc.start(ctx.currentTime);
+                osc.stop(ctx.currentTime + 0.25);
+            }
+        } catch(e) {
+            console.log("Audio not supported or permitted", e);
+        }
+    }
+
+    // Tab Switcher
+    function switchScannerTab(tab) {
+        document.getElementById('scanner-camera-container').classList.add('hidden');
+        document.getElementById('scanner-file-container').classList.add('hidden');
+        document.getElementById('scanner-manual-container').classList.add('hidden');
+
+        document.getElementById('tab-camera-btn').className = "px-3 py-1 rounded-lg text-slate-500 hover:text-slate-900 transition-all";
+        document.getElementById('tab-file-btn').className = "px-3 py-1 rounded-lg text-slate-500 hover:text-slate-900 transition-all";
+        document.getElementById('tab-manual-btn').className = "px-3 py-1 rounded-lg text-slate-500 hover:text-slate-900 transition-all";
+
+        if (tab === 'camera') {
+            document.getElementById('scanner-camera-container').classList.remove('hidden');
+            document.getElementById('tab-camera-btn').className = "px-3 py-1 rounded-lg bg-white shadow-xs text-forest-950 transition-all";
+        } else if (tab === 'file') {
+            document.getElementById('scanner-file-container').classList.remove('hidden');
+            document.getElementById('tab-file-btn').className = "px-3 py-1 rounded-lg bg-white shadow-xs text-forest-950 transition-all";
+        } else {
+            document.getElementById('scanner-manual-container').classList.remove('hidden');
+            document.getElementById('tab-manual-btn').className = "px-3 py-1 rounded-lg bg-white shadow-xs text-forest-950 transition-all";
+            document.getElementById('manual-ref-input').focus();
+        }
+    }
+
+    // Start Live Camera
+    async function startCameraScanner() {
+        const placeholder = document.getElementById('camera-idle-placeholder');
+        const controls = document.getElementById('camera-controls');
+        const select = document.getElementById('camera-select');
+
+        if (!html5QrCode) {
+            html5QrCode = new Html5Qrcode("qr-reader");
+        }
+
+        try {
+            const devices = await Html5Qrcode.getCameras();
+            if (devices && devices.length) {
+                select.innerHTML = '';
+                devices.forEach((dev, idx) => {
+                    const opt = document.createElement('option');
+                    opt.value = dev.id;
+                    opt.text = dev.label || `Camera ${idx + 1}`;
+                    select.appendChild(opt);
+                });
+
+                // Prefer back camera if available
+                let cameraId = devices[0].id;
+                const backCam = devices.find(d => d.label.toLowerCase().includes('back') || d.label.toLowerCase().includes('rear'));
+                if (backCam) cameraId = backCam.id;
+
+                placeholder.classList.add('hidden');
+                controls.classList.remove('hidden');
+
+                const config = { fps: 10, qrbox: { width: 250, height: 250 } };
+                await html5QrCode.start(cameraId, config, onScanSuccess, onScanError);
+                isScanning = true;
+            } else {
+                alert("No camera devices detected on this device. You can still upload a QR image or type the code!");
+            }
+        } catch (err) {
+            console.error("Camera access error", err);
+            alert("Could not access camera. Please allow camera permissions in your browser or try Image File upload.");
+            placeholder.classList.remove('hidden');
+            controls.classList.add('hidden');
+        }
+    }
+
+    // Change Camera
+    async function changeCamera(cameraId) {
+        if (html5QrCode && isScanning) {
+            await html5QrCode.stop();
+            const config = { fps: 10, qrbox: { width: 250, height: 250 } };
+            await html5QrCode.start(cameraId, config, onScanSuccess, onScanError);
+        }
+    }
+
+    // Stop Camera
+    async function stopCameraScanner() {
+        if (html5QrCode && isScanning) {
+            await html5QrCode.stop();
+            isScanning = false;
+        }
+        document.getElementById('camera-idle-placeholder').classList.remove('hidden');
+        document.getElementById('camera-controls').classList.add('hidden');
+    }
+
+    // Scan Success Handler
+    function onScanSuccess(decodedText, decodedResult) {
+        console.log("QR Decoded:", decodedText);
+        playBeep(true);
+        fetchPassDetails(decodedText);
+    }
+
+    function onScanError(errorMessage) {
+        // Normal continuous scanning log, suppress verbose noise
+    }
+
+    // Handle File Upload Scan
+    async function handleQRFileUpload(files) {
+        if (!files || files.length === 0) return;
+        const file = files[0];
+        const statusEl = document.getElementById('file-scan-status');
+        statusEl.innerHTML = `<span class="text-emerald-600">Analyzing image ${file.name}...</span>`;
+
+        if (!html5QrCode) {
+            html5QrCode = new Html5Qrcode("qr-reader");
+        }
+
+        try {
+            const decodedText = await html5QrCode.scanFile(file, true);
+            statusEl.innerHTML = `<span class="text-emerald-700 font-bold">✓ QR Detected: ${decodedText}</span>`;
+            playBeep(true);
+            fetchPassDetails(decodedText);
+        } catch (err) {
+            console.error("File scan failed", err);
+            statusEl.innerHTML = `<span class="text-rose-600 font-bold">✕ No QR code found in image. Please try a clearer screenshot.</span>`;
+            playBeep(false);
+        }
+    }
+
+    // Handle Manual Code Form Submit
+    function handleManualReferenceSubmit(e) {
+        e.preventDefault();
+        const code = document.getElementById('manual-ref-input').value.trim();
+        if (code) {
+            fetchPassDetails(code);
+        }
+    }
+
+    // Core AJAX Fetch Pass Details
+    async function fetchPassDetails(qrInput) {
+        updateBarrierUI('checking', 'Verifying ticket reference...');
+
+        try {
+            const res = await fetch(`{% url 'verify_ticket' %}?reference=${encodeURIComponent(qrInput)}&ajax=1`, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            const data = await res.json();
+
+            if (data.success) {
+                currentBookingData = data;
+                renderTicketCard(data);
+
+                // Auto Check-in if toggle enabled and status is confirmed
+                const autoCheckIn = document.getElementById('auto-checkin-toggle').checked;
+                if (autoCheckIn && data.status === 'confirmed') {
+                    setTimeout(() => { triggerGateAction('check_in'); }, 400);
+                } else if (data.status === 'confirmed') {
+                    updateBarrierUI('valid_entry', 'Valid Pass! Ready for Check-in');
+                } else if (data.status === 'checked_in') {
+                    updateBarrierUI('parked', 'Vehicle Parked. Ready for Check-out');
+                } else if (data.status === 'completed') {
+                    updateBarrierUI('completed', 'Parking Session Already Completed');
+                } else {
+                    updateBarrierUI('denied', 'Pass Cancelled or Invalid');
+                }
+            } else {
+                playBeep(false);
+                updateBarrierUI('denied', data.error || 'Invalid Pass');
+                renderErrorCard(data.error || 'No booking found matching this ticket.');
+            }
+        } catch (err) {
+            console.error("Verification failed", err);
+            playBeep(false);
+            updateBarrierUI('denied', 'Network or Server Error');
+            renderErrorCard('Unable to reach verification server. Please check connection.');
+        }
+    }
+
+    // Trigger Gate Check-in / Check-out Action
+    async function triggerGateAction(action) {
+        if (!currentBookingData) return;
+        const ref = currentBookingData.reference;
+
+        try {
+            const formData = new FormData();
+            formData.append('gate_action', action);
+            formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+
+            const res = await fetch(`{% url 'verify_ticket' %}?reference=${encodeURIComponent(ref)}&ajax=1`, {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                body: formData
+            });
+
+            const data = await res.json();
+            if (data.success) {
+                playBeep(true);
+                // Update local state
+                currentBookingData.status = data.new_status;
+                currentBookingData.status_display = data.new_status_display;
+                if (action === 'check_in') currentBookingData.checked_in_at = data.timestamp;
+                if (action === 'complete') currentBookingData.checked_out_at = data.timestamp;
+
+                // Update Barrier
+                if (action === 'check_in') {
+                    updateBarrierUI('opened_entry', `Gate Lifted! Vehicle ${currentBookingData.vehicle_plate} Entered.`);
+                } else {
+                    updateBarrierUI('opened_exit', `Gate Lifted! Vehicle ${currentBookingData.vehicle_plate} Exited.`);
+                }
+
+                renderTicketCard(currentBookingData);
+                addSessionLog(currentBookingData.vehicle_plate, ref, currentBookingData.slot_number, action, data.timestamp);
+            } else {
+                alert(data.error || "Action failed.");
+            }
+        } catch (err) {
+            console.error("Action error", err);
+            alert("Failed to submit gate action. Please try again.");
+        }
+    }
+
+    // Dynamic Ticket Card Renderer
+    function renderTicketCard(b) {
+        const container = document.getElementById('result-card-container');
+        
+        let statusBadge = '';
+        let bannerColor = '';
+        let bannerTitle = '';
+        let actionButtons = '';
+
+        if (b.status === 'confirmed') {
+            bannerColor = 'bg-emerald-600 text-white';
+            bannerTitle = 'VALID RESERVED PASS — AUTHORIZED ENTRY';
+            statusBadge = '<span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-800">Confirmed & Paid</span>';
+            actionButtons = `
+                <button type="button" onclick="triggerGateAction('check_in')" class="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition-all shadow-md flex items-center justify-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path></svg>
+                    OPEN BARRIER & RECORD VEHICLE CHECK-IN
+                </button>
+            `;
+        } else if (b.status === 'checked_in') {
+            bannerColor = 'bg-sky-600 text-white';
+            bannerTitle = 'VEHICLE CURRENTLY PARKED IN BAY';
+            statusBadge = `<span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-sky-100 text-sky-800">Checked In (${b.checked_in_at || ''})</span>`;
+            actionButtons = `
+                <button type="button" onclick="triggerGateAction('complete')" class="w-full py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-sm transition-all shadow-md flex items-center justify-center gap-2">
+                    <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+                    OPEN BARRIER & RECORD VEHICLE CHECK-OUT (RELEASE BAY)
+                </button>
+            `;
+        } else if (b.status === 'completed') {
+            bannerColor = 'bg-slate-700 text-white';
+            bannerTitle = 'PARKING SESSION COMPLETED';
+            statusBadge = '<span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">Completed & Released</span>';
+            actionButtons = `<p class="text-xs text-slate-500 text-center font-medium">Session ended at ${b.checked_out_at || 'Earlier'}. Slot is now available for new bookings.</p>`;
+        } else {
+            bannerColor = 'bg-rose-600 text-white';
+            bannerTitle = 'PASS CANCELLED OR REFUNDED';
+            statusBadge = '<span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-100 text-rose-800">Cancelled</span>';
+            actionButtons = `<p class="text-xs text-rose-600 text-center font-bold">Do not allow vehicle entry. This pass was cancelled.</p>`;
+        }
+
+        container.innerHTML = `
+            <div class="bg-white rounded-3xl border-2 ${b.status === 'confirmed' ? 'border-emerald-500' : (b.status === 'checked_in' ? 'border-sky-500' : 'border-slate-300')} overflow-hidden shadow-classic-lg animate-fade-in">
+                <!-- Result Banner -->
+                <div class="p-5 sm:p-6 ${bannerColor} flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center space-x-3">
+                        <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center font-bold text-lg">
+                            ${b.status === 'confirmed' ? '✓' : (b.status === 'checked_in' ? '🅿' : (b.status === 'completed' ? '⌛' : '✕'))}
+                        </div>
+                        <div>
+                            <span class="text-[10px] font-bold uppercase tracking-wider block opacity-90">Live System Status</span>
+                            <h3 class="font-classic text-base sm:text-lg font-bold">${bannerTitle}</h3>
+                        </div>
+                    </div>
+                    <span class="font-mono text-sm font-bold bg-black/25 px-3 py-1 rounded-md text-white">
+                        ${b.reference}
+                    </span>
+                </div>
+
+                <!-- Pass Details Grid -->
+                <div class="p-6 sm:p-8 space-y-6">
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-5 text-xs">
+                        <div>
+                            <span class="text-slate-400 font-bold uppercase block text-[10px]">Facility</span>
+                            <p class="font-bold text-slate-800 text-sm mt-0.5">${b.facility_name}</p>
+                        </div>
+                        <div>
+                            <span class="text-slate-400 font-bold uppercase block text-[10px]">Assigned Slot</span>
+                            <p class="font-mono font-bold text-forest-950 text-base mt-0.5">${b.slot_number}</p>
+                            <p class="text-slate-500">${b.floor_name}</p>
+                        </div>
+                        <div>
+                            <span class="text-slate-400 font-bold uppercase block text-[10px]">Vehicle Registration</span>
+                            <p class="font-mono font-bold text-emerald-700 text-base mt-0.5 uppercase">${b.vehicle_plate}</p>
+                            <p class="text-slate-500">${b.vehicle_model || b.vehicle_type}</p>
+                        </div>
+                        <div>
+                            <span class="text-slate-400 font-bold uppercase block text-[10px]">Driver Name</span>
+                            <p class="font-semibold text-slate-800 mt-0.5">${b.guest_name}</p>
+                            <p class="text-slate-500">${b.guest_phone}</p>
+                        </div>
+                        <div>
+                            <span class="text-slate-400 font-bold uppercase block text-[10px]">Booking Window</span>
+                            <p class="font-semibold text-slate-800 mt-0.5">${b.start_time}</p>
+                            <p class="text-slate-500">Until ${b.end_time}</p>
+                        </div>
+                        <div>
+                            <span class="text-slate-400 font-bold uppercase block text-[10px]">Payment Verification</span>
+                            <p class="font-bold text-emerald-700 mt-0.5">PAID ${b.currency}${b.amount}</p>
+                            ${statusBadge}
+                        </div>
+                    </div>
+
+                    <!-- Action Zone -->
+                    <div class="pt-5 border-t border-slate-100 space-y-3">
+                        ${actionButtons}
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    // Error Card Renderer
+    function renderErrorCard(errMsg) {
+        const container = document.getElementById('result-card-container');
+        container.innerHTML = `
+            <div class="p-8 rounded-3xl bg-rose-50 border-2 border-rose-400 text-center space-y-3 shadow-classic">
+                <div class="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 mx-auto flex items-center justify-center font-bold text-xl">✕</div>
+                <h4 class="font-classic text-lg font-bold text-rose-900">Pass Verification Failed</h4>
+                <p class="text-xs text-rose-700 max-w-sm mx-auto">${errMsg}</p>
+                <button type="button" onclick="resetScannerInterface()" class="px-4 py-2 rounded-xl bg-white border border-rose-300 text-rose-800 text-xs font-semibold hover:bg-rose-100 transition-colors">
+                    Try Another Pass
+                </button>
+            </div>
+        `;
+    }
+
+    // Barrier UI Status Modifier
+    function updateBarrierUI(state, text) {
+        const banner = document.getElementById('barrier-banner');
+        const icon = document.getElementById('barrier-icon-container');
+        const title = document.getElementById('barrier-title');
+        const subtext = document.getElementById('barrier-subtext');
+
+        banner.className = "rounded-3xl p-5 sm:p-6 transition-all duration-300 shadow-classic flex flex-col sm:flex-row sm:items-center justify-between gap-4 ";
+
+        if (state === 'valid_entry') {
+            banner.className += "bg-emerald-950 text-white border-2 border-emerald-500 shadow-emerald-900/20";
+            icon.innerHTML = '🟢';
+            icon.className = "w-12 h-12 rounded-2xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center text-xl shrink-0";
+            subtext.innerText = "VERIFIED ENTRY PASS";
+            title.innerText = text;
+        } else if (state === 'parked') {
+            banner.className += "bg-sky-950 text-white border-2 border-sky-500 shadow-sky-900/20";
+            icon.innerHTML = '🅿';
+            icon.className = "w-12 h-12 rounded-2xl bg-sky-500/20 text-sky-300 flex items-center justify-center text-xl shrink-0";
+            subtext.innerText = "VEHICLE PARKED";
+            title.innerText = text;
+        } else if (state === 'opened_entry') {
+            banner.className += "bg-emerald-600 text-white border-2 border-emerald-400 shadow-emerald-600/30 animate-pulse";
+            icon.innerHTML = '⬆️';
+            icon.className = "w-12 h-12 rounded-2xl bg-white/20 text-white flex items-center justify-center text-xl shrink-0";
+            subtext.innerText = "BARRIER ARM LIFTED";
+            title.innerText = text;
+        } else if (state === 'opened_exit') {
+            banner.className += "bg-sky-600 text-white border-2 border-sky-400 shadow-sky-600/30 animate-pulse";
+            icon.innerHTML = '⬆️';
+            icon.className = "w-12 h-12 rounded-2xl bg-white/20 text-white flex items-center justify-center text-xl shrink-0";
+            subtext.innerText = "BARRIER ARM LIFTED";
+            title.innerText = text;
+        } else if (state === 'denied') {
+            banner.className += "bg-rose-950 text-white border-2 border-rose-500 shadow-rose-900/20";
+            icon.innerHTML = '🚫';
+            icon.className = "w-12 h-12 rounded-2xl bg-rose-500/20 text-rose-300 flex items-center justify-center text-xl shrink-0";
+            subtext.innerText = "ACCESS REJECTED";
+            title.innerText = text;
+        } else {
+            banner.className += "bg-slate-900 text-white border-2 border-slate-800";
+            icon.innerHTML = '🛑';
+            icon.className = "w-12 h-12 rounded-2xl bg-white/10 flex items-center justify-center text-xl shrink-0";
+            subtext.innerText = "PHYSICAL BARRIER GATE";
+            title.innerText = text;
+        }
+    }
+
+    // Reset Interface for Next Vehicle
+    function resetScannerInterface() {
+        currentBookingData = null;
+        updateBarrierUI('idle', 'BARRIER ARM CLOSED — READY TO SCAN TICKET');
+        document.getElementById('manual-ref-input').value = '';
+        const fileStatus = document.getElementById('file-scan-status');
+        if (fileStatus) fileStatus.innerHTML = '';
+        
+        document.getElementById('result-card-container').innerHTML = `
+            <div id="empty-state-card" class="bg-white rounded-3xl p-8 border border-slate-200 shadow-classic text-center space-y-4">
+                <div class="w-16 h-16 rounded-2xl bg-slate-100 text-slate-400 mx-auto flex items-center justify-center">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                </div>
+                <div>
+                    <h3 class="font-classic text-xl font-bold text-slate-800">Waiting for Pass</h3>
+                    <p class="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
+                        Scan driver's QR ticket on the left panel. Booking verification and physical barrier controls will appear here.
+                    </p>
+                </div>
+            </div>
+        `;
+    }
+
+    // Add Session Log Entry
+    function addSessionLog(plate, ref, slot, action, time) {
+        sessionLogs.unshift({ plate, ref, slot, action, time });
+        const list = document.getElementById('session-log-list');
+        const emptyMsg = document.getElementById('empty-log-msg');
+        if (emptyMsg) emptyMsg.remove();
+
+        const countEl = document.getElementById('log-count');
+        countEl.innerText = `${sessionLogs.length} processed`;
+
+        const isCheckIn = action === 'check_in';
+        const item = document.createElement('div');
+        item.className = "py-2.5 flex items-center justify-between";
+        item.innerHTML = `
+            <div class="flex items-center space-x-2.5">
+                <span class="w-2 h-2 rounded-full ${isCheckIn ? 'bg-emerald-500' : 'bg-sky-500'}"></span>
+                <div>
+                    <span class="font-mono font-bold text-slate-800">${plate}</span>
+                    <span class="text-slate-400 text-[10px] ml-1">(${ref} • ${slot})</span>
+                </div>
+            </div>
+            <div class="flex items-center space-x-2">
+                <span class="px-2 py-0.5 rounded text-[10px] font-bold ${isCheckIn ? 'bg-emerald-50 text-emerald-700' : 'bg-sky-50 text-sky-700'}">
+                    ${isCheckIn ? 'CHECKED IN' : 'CHECKED OUT'}
+                </span>
+                <span class="text-[10px] text-slate-400 font-mono">${time}</span>
+            </div>
+        `;
+        list.prepend(item);
+    }
+</script>
 {% endblock %}
