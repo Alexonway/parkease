@@ -130,9 +130,13 @@
             </a>
 
             <!-- Desktop Links -->
-            <nav class="hidden md:flex items-center space-x-8 text-sm font-medium text-slate-600">
+            <nav class="hidden md:flex items-center space-x-7 text-sm font-medium text-slate-600">
                 <a href="{% url 'home' %}" class="hover:text-forest-900 transition-colors {% if request.resolver_match.url_name == 'home' %}text-forest-900 font-semibold{% endif %}">Home</a>
                 <a href="{% url 'facilities' %}" class="hover:text-forest-900 transition-colors {% if request.resolver_match.url_name == 'facilities' %}text-forest-900 font-semibold{% endif %}">Find Parking</a>
+                <a href="{% url 'dijkstra_navigation' %}" class="hover:text-forest-900 transition-colors {% if request.resolver_match.url_name == 'dijkstra_navigation' %}text-forest-900 font-semibold{% endif %} flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span>Smart Route (Dijkstra)</span>
+                </a>
                 <a href="{% url 'verify_ticket' %}" class="hover:text-forest-900 transition-colors {% if request.resolver_match.url_name == 'verify_ticket' %}text-forest-900 font-semibold{% endif %}">Scan & Verify Pass</a>
                 <a href="{% url 'about' %}" class="hover:text-forest-900 transition-colors {% if request.resolver_match.url_name == 'about' %}text-forest-900 font-semibold{% endif %}">About</a>
                 <a href="{% url 'contact' %}" class="hover:text-forest-900 transition-colors {% if request.resolver_match.url_name == 'contact' %}text-forest-900 font-semibold{% endif %}">Contact</a>
@@ -228,6 +232,7 @@
                 <div>
                     <h4 class="text-xs font-bold text-white tracking-wider uppercase mb-4">Driver Services</h4>
                     <ul class="space-y-2.5 text-sm text-slate-400">
+                        <li><a href="{% url 'dijkstra_navigation' %}" class="hover:text-emerald-400 transition-colors">In-Garage Navigation (Dijkstra)</a></li>
                         <li><a href="{% url 'verify_ticket' %}" class="hover:text-emerald-400 transition-colors">Scan / Verify Digital Pass</a></li>
                         <li><a href="{% url 'dashboard' %}" class="hover:text-emerald-400 transition-colors">Driver Dashboard</a></li>
                         <li><a href="{% url 'about' %}" class="hover:text-emerald-400 transition-colors">Guaranteed Space Policy</a></li>

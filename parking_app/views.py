@@ -22,6 +22,7 @@ from .models import (
 from .forms import UserRegistrationForm, ContactForm, ReviewForm, FacilityAdminForm
 from .utils import generate_qr_code_base64, calculate_parking_quote
 from .sql_sync import sync_facilities_to_sql
+from .dijkstra import build_facility_graph, dijkstra_shortest_path
 
 def is_staff_or_admin(user):
     if not user.is_authenticated:
@@ -492,6 +493,81 @@ def verify_ticket_view(request, reference=None):
         'is_staff': is_staff_or_admin(request.user),
     }
     return render(request, 'verify_ticket.html', context)
+
+
+# --- DIJKSTRA SMART IN-GARAGE PATHFINDING & NAVIGATION (DSA) ---
+
+def dijkstra_navigation_view(request):
+    facilities = ParkingFacility.objects.filter(is_active=True).order_by('name')
+    selected_facility_id = request.GET.get('facility_id')
+    facility = None
+    if selected_facility_id:
+        facility = ParkingFacility.objects.filter(id=selected_facility_id).first()
+    if not facility:
+        facility = facilities.first()
+
+    graph = build_facility_graph(facility)
+    start_node = request.GET.get('start', 'GATE_1').strip()
+    target_node = request.GET.get('target', 'B-04').strip()
+    
+    try:
+        congestion = float(request.GET.get('congestion', '1.0'))
+    except (ValueError, TypeError):
+        congestion = 1.0
+
+    # Ensure start node exists
+    if start_node not in graph.adjacency_list:
+        start_node = 'GATE_1'
+
+    # If target is not directly in the graph, find closest match or fallback
+    if target_node not in graph.adjacency_list:
+        target_upper = target_node.upper()
+        matched = next((n for n in graph.adjacency_list if target_upper in n or n in target_upper), 'A-01')
+        target_node = matched
+
+    path_result = dijkstra_shortest_path(graph, start_node, target_node, congestion_multiplier=congestion)
+
+    # AJAX API response for dynamic real-time recalculation
+    if request.headers.get('x-requested-with') == 'XMLHttpRequest' or request.GET.get('ajax') == '1':
+        return JsonResponse({
+            'success': path_result['success'],
+            'result': path_result,
+            'node_metadata': graph.node_metadata,
+        })
+
+    # Prepare available start gates and target bays for dropdowns
+    start_options = [
+        {'id': 'GATE_1', 'label': 'Gate 1 — Main Ground Barrier (A)', 'floor': 1},
+        {'id': 'GATE_2', 'label': 'Gate 2 — VIP & Fast EV Lane (B)', 'floor': 1},
+    ]
+
+    target_options = []
+    for node_id, meta in graph.node_metadata.items():
+        if meta['type'] in ['slot', 'ev', 'elevator', 'exit']:
+            target_options.append({
+                'id': node_id,
+                'label': meta['label'],
+                'type': meta['type'],
+                'floor': meta['floor'],
+            })
+
+    # Sort target options by floor then type
+    target_options.sort(key=lambda x: (x['floor'], x['type'], x['label']))
+
+    context = {
+        'facilities': facilities,
+        'selected_facility': facility,
+        'start_node': start_node,
+        'target_node': target_node,
+        'congestion': congestion,
+        'start_options': start_options,
+        'target_options': target_options,
+        'path_result': path_result,
+        'node_metadata_json': json.dumps(graph.node_metadata),
+        'path_nodes_json': json.dumps(path_result.get('shortest_path', [])),
+    }
+    return render(request, 'dijkstra_navigation.html', context)
+
 
 
 def toggle_favorite_view(request, facility_id):

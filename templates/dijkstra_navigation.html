@@ -1,0 +1,518 @@
+{% extends 'base.html' %}
+
+{% block title %}Smart In-Garage Navigation (Dijkstra's Algorithm) — {{ BRAND_NAME }}{% endblock %}
+
+{% block content %}
+<!-- Dijkstra Navigation Header -->
+<div class="bg-forest-950 text-white py-10 border-b border-forest-900">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+                <div class="inline-flex items-center space-x-2 px-2.5 py-1 rounded bg-forest-900 border border-forest-800 text-emerald-400 text-xs font-semibold">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span>GRAPH ALGORITHM • DIJKSTRA'S SHORTEST PATH</span>
+                </div>
+                <h1 class="font-classic text-2xl sm:text-3xl font-bold mt-2">Smart In-Garage Navigation</h1>
+                <p class="text-xs text-slate-300 mt-1 max-w-2xl">
+                    Multi-level garage pathfinding modeled as a Weighted Directed Graph \(G = (V, E)\). Computes the mathematically exact minimum distance to your assigned bay in \(\mathcal{O}((V + E) \log V)\) time using a Min-Heap.
+                </p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="px-3 py-1.5 rounded-xl bg-forest-900/80 border border-forest-800 text-xs text-emerald-300 font-mono font-bold">
+                    O((V + E) log V)
+                </span>
+                <a href="{% url 'facilities' %}" class="px-3.5 py-1.5 rounded-xl bg-forest-900 hover:bg-forest-850 border border-forest-750 text-xs text-slate-200 font-semibold transition-colors">
+                    Find Garages &rarr;
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+
+    <!-- Interactive Route Parameter Controls -->
+    <div class="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200 shadow-classic space-y-5">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h3 class="font-classic text-lg font-bold text-forest-950 flex items-center gap-2">
+                <svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"></path></svg>
+                Graph Navigation Parameters
+            </h3>
+            <span class="text-xs text-slate-400 font-medium">Select source & destination to execute Dijkstra</span>
+        </div>
+
+        <form id="dijkstra-form" method="GET" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+            <div>
+                <label class="block font-bold uppercase text-slate-600 mb-1">Facility Deck Layout</label>
+                <select name="facility_id" class="form-input text-xs" onchange="this.form.submit()">
+                    {% for fac in facilities %}
+                        <option value="{{ fac.id }}" {% if fac.id == selected_facility.id %}selected{% endif %}>
+                            {{ fac.name }} ({{ fac.city }})
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label class="block font-bold uppercase text-slate-600 mb-1">Start Point (Entry Gate)</label>
+                <select name="start" id="start-select" class="form-input text-xs" onchange="recalculatePath()">
+                    {% for opt in start_options %}
+                        <option value="{{ opt.id }}" {% if opt.id == start_node %}selected{% endif %}>
+                            {{ opt.label }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label class="block font-bold uppercase text-slate-600 mb-1">Destination Target</label>
+                <select name="target" id="target-select" class="form-input text-xs" onchange="recalculatePath()">
+                    {% for opt in target_options %}
+                        <option value="{{ opt.id }}" {% if opt.id == target_node %}selected{% endif %}>
+                            [P{{ opt.floor }}] {{ opt.label }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label class="block font-bold uppercase text-slate-600 mb-1">Aisle Congestion Factor</label>
+                <select name="congestion" id="congestion-select" class="form-input text-xs" onchange="recalculatePath()">
+                    <option value="1.0" {% if congestion == 1.0 %}selected{% endif %}>Standard Flow (1.0x Distance)</option>
+                    <option value="1.4" {% if congestion == 1.4 %}selected{% endif %}>Peak Congestion (1.4x Penalty)</option>
+                    <option value="2.0" {% if congestion == 2.0 %}selected{% endif %}>Heavy Traffic (2.0x Penalty)</option>
+                </select>
+            </div>
+        </form>
+    </div>
+
+    <!-- Metrics Strip -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-classic">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Shortest Distance</span>
+            <p id="metric-dist" class="font-classic text-2xl font-bold text-forest-950 mt-1">
+                {{ path_result.total_distance_meters }} m
+            </p>
+            <p class="text-[11px] text-emerald-600 font-semibold mt-0.5">Global minimum path</p>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-classic">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Estimated Drive Time</span>
+            <p id="metric-time" class="font-classic text-2xl font-bold text-forest-950 mt-1">
+                {{ path_result.estimated_time_seconds }} sec
+            </p>
+            <p class="text-[11px] text-slate-400 font-medium mt-0.5">At 12 km/h in-deck speed</p>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-classic">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Graph Traversal Hops</span>
+            <p id="metric-hops" class="font-classic text-2xl font-bold text-forest-950 mt-1">
+                {{ path_result.steps_count }} nodes
+            </p>
+            <p class="text-[11px] text-slate-400 font-medium mt-0.5">Gates &rarr; Junctions &rarr; Bay</p>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-classic">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">DSA Time Complexity</span>
+            <p class="font-mono text-xl font-bold text-emerald-700 mt-1.5">
+                O((V+E) log V)
+            </p>
+            <p class="text-[11px] text-slate-400 font-medium mt-0.5">Binary Min-Heap Priority Queue</p>
+        </div>
+    </div>
+
+    <!-- Map & Directions Split View -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        
+        <!-- Interactive 2D Graph Map (SVG Canvas) -->
+        <div class="lg:col-span-7 bg-white rounded-3xl p-6 sm:p-7 border border-slate-200 shadow-classic space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div>
+                    <h3 class="font-classic text-lg font-bold text-forest-950 flex items-center gap-2">
+                        <svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"></path></svg>
+                        Multi-Level Graph Visualizer
+                    </h3>
+                    <p class="text-xs text-slate-400">Green line represents Dijkstra's calculated shortest path.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        Floor P1 (Ground) &amp; P2 (Upper)
+                    </span>
+                </div>
+            </div>
+
+            <!-- SVG Layout Map -->
+            <div class="relative bg-slate-950 rounded-2xl p-4 overflow-hidden shadow-inner border border-slate-800 aspect-[16/10] flex items-center justify-center">
+                <svg id="garage-svg" viewBox="0 0 700 420" class="w-full h-full">
+                    <!-- SVG Background Grid -->
+                    <defs>
+                        <pattern id="grid" width="35" height="35" patternUnits="userSpaceOnUse">
+                            <path d="M 35 0 L 0 0 0 35" fill="none" stroke="rgba(255, 255, 255, 0.05)" stroke-width="1" />
+                        </pattern>
+                        <linearGradient id="pathGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#10b981" />
+                            <stop offset="100%" stop-color="#34d399" />
+                        </linearGradient>
+                        <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+                            <feGaussianBlur stdDeviation="3" result="glow" />
+                            <feComposite in="SourceGraphic" in2="glow" operator="over" />
+                        </filter>
+                    </defs>
+                    <rect width="700" height="420" fill="#04130e" />
+                    <rect width="700" height="420" fill="url(#grid)" />
+
+                    <!-- Floor Zone Labels -->
+                    <rect x="20" y="20" width="330" height="25" rx="6" fill="rgba(16, 185, 129, 0.1)" stroke="rgba(16, 185, 129, 0.3)" />
+                    <text x="35" y="37" fill="#6ee7b7" font-size="11" font-weight="bold" font-family="monospace">LEVEL P1: GROUND CONCOURSE &amp; FAST EV</text>
+
+                    <rect x="360" y="20" width="320" height="25" rx="6" fill="rgba(56, 189, 248, 0.1)" stroke="rgba(56, 189, 248, 0.3)" />
+                    <text x="375" y="37" fill="#7dd3fc" font-size="11" font-weight="bold" font-family="monospace">LEVEL P2: UPPER DECK (VIA RAMP)</text>
+
+                    <!-- Edges Container (Static Gray Lines) -->
+                    <g id="svg-static-edges" stroke="rgba(255, 255, 255, 0.15)" stroke-width="2" stroke-linecap="round"></g>
+
+                    <!-- Active Shortest Path Highlighting (Animated Emerald Green) -->
+                    <g id="svg-active-path" stroke="url(#pathGradient)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow)"></g>
+
+                    <!-- Nodes Container -->
+                    <g id="svg-nodes"></g>
+                </svg>
+            </div>
+
+            <!-- Graph Legend -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] pt-1">
+                <div class="flex items-center space-x-1.5">
+                    <span class="w-3 h-3 rounded-full bg-emerald-500 shadow-xs"></span>
+                    <span class="text-slate-600 font-medium">Entrance Gate</span>
+                </div>
+                <div class="flex items-center space-x-1.5">
+                    <span class="w-3 h-3 rounded-full bg-cyan-400 shadow-xs"></span>
+                    <span class="text-slate-600 font-medium">EV Fast Charging</span>
+                </div>
+                <div class="flex items-center space-x-1.5">
+                    <span class="w-3 h-3 rounded-full bg-amber-400 shadow-xs"></span>
+                    <span class="text-slate-600 font-medium">Multi-Deck Ramp</span>
+                </div>
+                <div class="flex items-center space-x-1.5">
+                    <span class="w-3 h-3 rounded-full bg-rose-500 shadow-xs"></span>
+                    <span class="text-slate-600 font-medium">Exit Barrier</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right: Turn-by-Turn GPS Driving Directions -->
+        <div class="lg:col-span-5 space-y-6">
+            <div class="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200 shadow-classic space-y-5">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <h3 class="font-classic text-lg font-bold text-forest-950 flex items-center gap-2">
+                        <svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"></path></svg>
+                        Driving Instructions
+                    </h3>
+                    <span id="route-summary" class="text-xs text-slate-400 font-mono font-bold">
+                        {{ path_result.total_distance_meters }}m &bull; {{ path_result.estimated_time_seconds }}s
+                    </span>
+                </div>
+
+                <div id="directions-list" class="space-y-3 max-h-[420px] overflow-y-auto pr-1">
+                    {% for step in path_result.turn_by_turn %}
+                        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 flex items-start gap-3 hover:bg-slate-100/70 transition-colors">
+                            <div class="w-8 h-8 rounded-xl bg-forest-900 text-emerald-400 font-bold flex items-center justify-center shrink-0 text-xs">
+                                {{ forloop.counter }}
+                            </div>
+                            <div class="flex-grow">
+                                <p class="font-bold text-xs text-slate-900 leading-snug">{{ step.instruction }}</p>
+                                <p class="text-[11px] text-slate-400 mt-0.5">From {{ step.from_node }} &rarr; {{ step.to_node }}</p>
+                            </div>
+                            <span class="font-mono text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100 shrink-0">
+                                +{{ step.distance_meters }}m
+                            </span>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Educational DSA Verification: Dijkstra Relaxation Table -->
+    <div class="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-classic space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 pb-4 gap-2">
+            <div>
+                <h3 class="font-classic text-xl font-bold text-forest-950">
+                    DSA Algorithm Trace: Min-Heap Relaxation Table
+                </h3>
+                <p class="text-xs text-slate-400 mt-0.5">
+                    Step-by-step edge relaxation \(d[v] = \min(d[v], d[u] + w(u, v))\) executed during the priority queue traversal.
+                </p>
+            </div>
+            <span class="px-3 py-1 rounded-xl bg-forest-900 text-emerald-400 text-xs font-mono font-bold">
+                Algorithm: Greedy / Priority Queue
+            </span>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+                <thead>
+                    <tr class="border-b border-slate-200 text-slate-400 uppercase text-[10px] tracking-wider">
+                        <th class="py-2.5">Step</th>
+                        <th class="py-2.5">Extracted Node (u)</th>
+                        <th class="py-2.5">Neighbor Node (v)</th>
+                        <th class="py-2.5">Edge Weight (w)</th>
+                        <th class="py-2.5">Previous Tentative Dist</th>
+                        <th class="py-2.5">New Shortest Dist (d[v])</th>
+                        <th class="py-2.5">Heap State</th>
+                    </tr>
+                </thead>
+                <tbody id="relaxation-table-body" class="divide-y divide-slate-100 font-mono text-[11px]">
+                    {% for r in path_result.relaxation_steps %}
+                        <tr class="hover:bg-slate-50">
+                            <td class="py-2.5 font-bold text-slate-700">#{{ r.step }}</td>
+                            <td class="py-2.5 font-bold text-forest-950">{{ r.extracted_node }}</td>
+                            <td class="py-2.5 text-emerald-700 font-bold">{{ r.neighbor }}</td>
+                            <td class="py-2.5 text-slate-600">{{ r.edge_weight }}m</td>
+                            <td class="py-2.5 text-slate-400">{{ r.old_distance }}</td>
+                            <td class="py-2.5 font-bold text-emerald-800">{{ r.new_distance }}m</td>
+                            <td class="py-2.5">
+                                <span class="px-2 py-0.5 rounded text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                    Relaxed &amp; Pushed
+                                </span>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<!-- Dijkstra Frontend Graph Renderer & AJAX Engine -->
+<script>
+    const nodeMetadata = {{ node_metadata_json|safe }};
+    let currentPath = {{ path_nodes_json|safe }};
+
+    // Static Edge Connectivity for SVG Render
+    const staticEdges = [
+        ["GATE_1", "JUNC_A"], ["GATE_2", "JUNC_B"],
+        ["JUNC_A", "JUNC_B"], ["JUNC_A", "JUNC_CENTRAL"], ["JUNC_B", "JUNC_CENTRAL"],
+        ["JUNC_CENTRAL", "ELEVATOR_P1"], ["JUNC_CENTRAL", "RAMP_P1_P2"],
+        ["JUNC_A", "EXIT_GATE_1"], ["JUNC_CENTRAL", "EXIT_GATE_1"],
+        ["JUNC_A", "A-01"], ["A-01", "A-02"], ["A-02", "A-03"], ["A-03", "A-04"], ["A-04", "EXIT_GATE_1"],
+        ["JUNC_B", "EV_HUB_1"], ["EV_HUB_1", "EV_HUB_2"], ["EV_HUB_2", "A-07"], ["A-07", "A-08"], ["A-08", "RAMP_P1_P2"],
+        ["RAMP_P1_P2", "RAMP_LANDING_P2"],
+        ["RAMP_LANDING_P2", "JUNC_P2_WEST"], ["JUNC_P2_WEST", "JUNC_P2_NORTH"], ["JUNC_P2_NORTH", "ELEVATOR_P2"],
+        ["RAMP_LANDING_P2", "B-01"], ["B-01", "B-02"], ["B-02", "B-03"], ["B-03", "B-04"],
+        ["JUNC_P2_NORTH", "B-05"], ["B-05", "B-06"], ["B-06", "B-07"], ["B-07", "B-08"]
+    ];
+
+    function drawGraph() {
+        const staticGroup = document.getElementById('svg-static-edges');
+        const activeGroup = document.getElementById('svg-active-path');
+        const nodesGroup = document.getElementById('svg-nodes');
+
+        staticGroup.innerHTML = '';
+        activeGroup.innerHTML = '';
+        nodesGroup.innerHTML = '';
+
+        // 1. Draw Static Edges (Gray lines)
+        staticEdges.forEach(([u, v]) => {
+            const n1 = nodeMetadata[u];
+            const n2 = nodeMetadata[v];
+            if (n1 && n2) {
+                const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                line.setAttribute('x1', n1.x);
+                line.setAttribute('y1', n1.y);
+                line.setAttribute('x2', n2.x);
+                line.setAttribute('y2', n2.y);
+                staticGroup.appendChild(line);
+            }
+        });
+
+        // 2. Draw Active Shortest Path (Emerald Glowing Polyline)
+        if (currentPath && currentPath.length > 1) {
+            for (let i = 0; i < currentPath.length - 1; i++) {
+                const u = currentPath[i];
+                const v = currentPath[i + 1];
+                const n1 = nodeMetadata[u];
+                const n2 = nodeMetadata[v];
+                if (n1 && n2) {
+                    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                    line.setAttribute('x1', n1.x);
+                    line.setAttribute('y1', n1.y);
+                    line.setAttribute('x2', n2.x);
+                    line.setAttribute('y2', n2.y);
+                    activeGroup.appendChild(line);
+                }
+            }
+        }
+
+        // 3. Draw Nodes (Vertices)
+        for (const [id, meta] of Object.entries(nodeMetadata)) {
+            const isPathNode = currentPath && currentPath.includes(id);
+            const isDestination = currentPath && currentPath[currentPath.length - 1] === id;
+            const isStart = currentPath && currentPath[0] === id;
+
+            const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+            g.setAttribute('class', 'cursor-pointer transition-transform hover:scale-125');
+            g.onclick = () => { selectNode(id); };
+
+            let fillColor = '#334155'; // junction default
+            let radius = 7;
+
+            if (meta.type === 'gate') {
+                fillColor = '#10b981'; // Green
+                radius = 9;
+            } else if (meta.type === 'ev') {
+                fillColor = '#06b6d4'; // Cyan
+                radius = 8;
+            } else if (meta.type === 'ramp') {
+                fillColor = '#f59e0b'; // Amber
+                radius = 8;
+            } else if (meta.type === 'elevator') {
+                fillColor = '#a855f7'; // Purple
+                radius = 8;
+            } else if (meta.type === 'exit') {
+                fillColor = '#ef4444'; // Red
+                radius = 9;
+            } else if (meta.type === 'slot') {
+                fillColor = '#64748b'; // Slate slot
+                radius = 6;
+            }
+
+            if (isPathNode) {
+                fillColor = '#34d399';
+                radius = isDestination ? 12 : (isStart ? 10 : 8);
+            }
+
+            // Outer pulse circle for Destination
+            if (isDestination) {
+                const pulse = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                pulse.setAttribute('cx', meta.x);
+                pulse.setAttribute('cy', meta.y);
+                pulse.setAttribute('r', 18);
+                pulse.setAttribute('fill', 'rgba(16, 185, 129, 0.3)');
+                pulse.setAttribute('class', 'animate-ping');
+                g.appendChild(pulse);
+            }
+
+            const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+            circle.setAttribute('cx', meta.x);
+            circle.setAttribute('cy', meta.y);
+            circle.setAttribute('r', radius);
+            circle.setAttribute('fill', fillColor);
+            circle.setAttribute('stroke', '#ffffff');
+            circle.setAttribute('stroke-width', isPathNode ? '2.5' : '1.5');
+            g.appendChild(circle);
+
+            // Node ID Label
+            const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+            text.setAttribute('x', meta.x);
+            text.setAttribute('y', meta.y - 10);
+            text.setAttribute('fill', isPathNode ? '#34d399' : '#94a3b8');
+            text.setAttribute('font-size', '9');
+            text.setAttribute('font-weight', isPathNode ? 'bold' : 'normal');
+            text.setAttribute('text-anchor', 'middle');
+            text.setAttribute('font-family', 'monospace');
+            text.textContent = id;
+            g.appendChild(text);
+
+            nodesGroup.appendChild(g);
+        }
+    }
+
+    // Node Click Selector
+    function selectNode(id) {
+        const meta = nodeMetadata[id];
+        if (meta) {
+            if (meta.type === 'gate') {
+                document.getElementById('start-select').value = id;
+            } else {
+                const targetSelect = document.getElementById('target-select');
+                if (targetSelect.querySelector(`option[value="${id}"]`)) {
+                    targetSelect.value = id;
+                }
+            }
+            recalculatePath();
+        }
+    }
+
+    // Real-Time AJAX Recalculation
+    async function recalculatePath() {
+        const start = document.getElementById('start-select').value;
+        const target = document.getElementById('target-select').value;
+        const congestion = document.getElementById('congestion-select').value;
+
+        try {
+            const res = await fetch(`{% url 'dijkstra_navigation' %}?start=${encodeURIComponent(start)}&target=${encodeURIComponent(target)}&congestion=${encodeURIComponent(congestion)}&ajax=1`, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            const data = await res.json();
+
+            if (data.success && data.result) {
+                const r = data.result;
+                currentPath = r.shortest_path;
+
+                // Update Metrics
+                document.getElementById('metric-dist').innerText = `${r.total_distance_meters} m`;
+                document.getElementById('metric-time').innerText = `${r.estimated_time_seconds} sec`;
+                document.getElementById('metric-hops').innerText = `${r.steps_count} nodes`;
+                document.getElementById('route-summary').innerText = `${r.total_distance_meters}m • ${r.estimated_time_seconds}s`;
+
+                // Update Turn by Turn Directions
+                const dirList = document.getElementById('directions-list');
+                dirList.innerHTML = '';
+                r.turn_by_turn.forEach((step, idx) => {
+                    const item = document.createElement('div');
+                    item.className = "p-3.5 rounded-2xl bg-slate-50 border border-slate-100 flex items-start gap-3 hover:bg-slate-100/70 transition-colors";
+                    item.innerHTML = `
+                        <div class="w-8 h-8 rounded-xl bg-forest-900 text-emerald-400 font-bold flex items-center justify-center shrink-0 text-xs">
+                            ${idx + 1}
+                        </div>
+                        <div class="flex-grow">
+                            <p class="font-bold text-xs text-slate-900 leading-snug">${step.instruction}</p>
+                            <p class="text-[11px] text-slate-400 mt-0.5">From ${step.from_node} &rarr; ${step.to_node}</p>
+                        </div>
+                        <span class="font-mono text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100 shrink-0">
+                            +${step.distance_meters}m
+                        </span>
+                    `;
+                    dirList.appendChild(item);
+                });
+
+                // Update Relaxation Table
+                const tableBody = document.getElementById('relaxation-table-body');
+                tableBody.innerHTML = '';
+                r.relaxation_steps.forEach(s => {
+                    const tr = document.createElement('tr');
+                    tr.className = "hover:bg-slate-50";
+                    tr.innerHTML = `
+                        <td class="py-2.5 font-bold text-slate-700">#${s.step}</td>
+                        <td class="py-2.5 font-bold text-forest-950">${s.extracted_node}</td>
+                        <td class="py-2.5 text-emerald-700 font-bold">${s.neighbor}</td>
+                        <td class="py-2.5 text-slate-600">${s.edge_weight}m</td>
+                        <td class="py-2.5 text-slate-400">${s.old_distance}</td>
+                        <td class="py-2.5 font-bold text-emerald-800">${s.new_distance}m</td>
+                        <td class="py-2.5">
+                            <span class="px-2 py-0.5 rounded text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                Relaxed &amp; Pushed
+                            </span>
+                        </td>
+                    `;
+                    tableBody.appendChild(tr);
+                });
+
+                // Re-render SVG Graph Map
+                drawGraph();
+            }
+        } catch (err) {
+            console.error("Dijkstra calculation error", err);
+        }
+    }
+
+    // Initial SVG draw on page load
+    document.addEventListener("DOMContentLoaded", () => {
+        drawGraph();
+    });
+</script>
+{% endblock %}
