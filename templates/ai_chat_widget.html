@@ -1,4 +1,4 @@
-<!-- ParkEase Conversational AI Copilot Widget -->
+<!-- ParkEase Conversational AI Copilot Widget with Voice Commands & Voice Output -->
 <div id="parkease-ai-widget" class="fixed bottom-6 right-6 z-50 font-sans no-print">
     
     <!-- Floating Launcher Button -->
@@ -14,38 +14,60 @@
         <div class="text-left pr-1">
             <div class="flex items-center gap-1.5">
                 <span class="font-bold text-xs tracking-tight text-white">ParkEase AI</span>
-                <span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 uppercase">Copilot</span>
+                <span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 uppercase">Voice & Chat</span>
             </div>
-            <span class="text-[10px] text-slate-300 block -mt-0.5">Ask anything or track pass</span>
+            <span class="text-[10px] text-slate-300 block -mt-0.5">Voice command & Audio replies</span>
         </div>
     </button>
 
     <!-- Main Chat Window Modal (Hidden by default) -->
     <div id="ai-chat-modal" 
-         class="hidden flex flex-col w-[370px] sm:w-[410px] h-[540px] max-h-[82vh] bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden transition-all duration-300">
+         class="hidden flex flex-col w-[370px] sm:w-[420px] h-[560px] max-h-[85vh] bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden transition-all duration-300">
         
         <!-- Chat Header -->
-        <div class="bg-forest-950 p-4 border-b border-forest-900 flex items-center justify-between text-white shrink-0">
-            <div class="flex items-center gap-3">
+        <div class="bg-forest-950 p-3.5 sm:p-4 border-b border-forest-900 flex items-center justify-between text-white shrink-0">
+            <div class="flex items-center gap-2.5">
                 <div class="w-9 h-9 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 text-lg">
                     🤖
                 </div>
                 <div>
-                    <div class="flex items-center gap-2">
+                    <div class="flex items-center gap-1.5">
                         <h3 class="font-bold text-sm text-white">ParkEase AI Copilot</h3>
                         <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
                     </div>
-                    <p class="text-[10px] text-slate-300">Conversational Parking Assistant (NLP)</p>
+                    <p class="text-[10px] text-slate-300">Voice Commands & Speech Enabled</p>
                 </div>
             </div>
+
             <div class="flex items-center gap-1.5">
+                <!-- Auto Voice Output Toggle Button -->
+                <button type="button" 
+                        id="ai-voice-toggle-btn" 
+                        title="Toggle Automatic Speech Output" 
+                        class="px-2 py-1 rounded-lg text-[10px] font-bold border transition-colors flex items-center gap-1 text-slate-300 border-forest-800 hover:text-white hover:bg-forest-900">
+                    <span id="voice-toggle-icon">🔊</span>
+                    <span id="voice-toggle-label">Auto-Voice: OFF</span>
+                </button>
+
+                <!-- Clear History Button -->
                 <button id="ai-reset-btn" title="Clear Conversation" class="p-1.5 text-slate-400 hover:text-white hover:bg-forest-900 rounded-lg transition-colors">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
                 </button>
+
+                <!-- Close Modal Button -->
                 <button id="ai-close-btn" class="p-1.5 text-slate-400 hover:text-white hover:bg-forest-900 rounded-lg transition-colors">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                 </button>
             </div>
+        </div>
+
+        <!-- Voice Status Banner (Displayed while recording speech) -->
+        <div id="ai-voice-status-banner" class="hidden px-3 py-1.5 bg-rose-50 border-b border-rose-200 text-rose-800 text-[11px] font-medium flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
+                <span>🎙️ <strong>Listening...</strong> Speak your parking query</span>
+            </div>
+            <button type="button" id="ai-voice-cancel-btn" class="text-rose-600 hover:text-rose-900 font-bold text-[10px]">Cancel</button>
         </div>
 
         <!-- Messages History Stream -->
@@ -58,13 +80,25 @@
             <!-- Suggestion chips injected dynamically -->
         </div>
 
-        <!-- Chat Input Form -->
+        <!-- Chat Input Form with Voice Mic Button -->
         <form id="ai-chat-form" class="p-3 bg-white border-t border-slate-200 flex items-center gap-2 shrink-0">
             <input type="text" 
                    id="ai-user-input" 
                    autocomplete="off"
-                   placeholder="Ask anything (e.g. EV parking in Noida, track pass)..." 
+                   placeholder="Type or click 🎙️ to speak your query..." 
                    class="flex-1 px-3.5 py-2.5 bg-slate-100 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition-all">
+            
+            <!-- Voice Command Microphone Button -->
+            <button type="button" 
+                    id="ai-mic-btn"
+                    title="Speak your question (Voice Command)"
+                    class="p-2.5 rounded-xl border border-slate-200 bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300 text-slate-600 transition-all shrink-0">
+                <svg id="mic-icon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 003-3V5a3 3 0 00-6 0v6a3 3 0 003 3z"></path>
+                </svg>
+            </button>
+
+            <!-- Send Message Button -->
             <button type="submit" 
                     id="ai-send-btn"
                     class="p-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-xs transition-colors shrink-0">
@@ -82,6 +116,13 @@
     const modal = document.getElementById('ai-chat-modal');
     const closeBtn = document.getElementById('ai-close-btn');
     const resetBtn = document.getElementById('ai-reset-btn');
+    const voiceToggleBtn = document.getElementById('ai-voice-toggle-btn');
+    const voiceToggleLabel = document.getElementById('voice-toggle-label');
+    const voiceToggleIcon = document.getElementById('voice-toggle-icon');
+    const micBtn = document.getElementById('ai-mic-btn');
+    const micIcon = document.getElementById('mic-icon');
+    const voiceStatusBanner = document.getElementById('ai-voice-status-banner');
+    const voiceCancelBtn = document.getElementById('ai-voice-cancel-btn');
     const messagesContainer = document.getElementById('ai-messages-container');
     const suggestionsBar = document.getElementById('ai-suggestions-bar');
     const chatForm = document.getElementById('ai-chat-form');
@@ -89,6 +130,186 @@
 
     let chatHistory = [];
     const STORAGE_KEY = 'parkease_ai_chat_v1';
+    const VOICE_OUTPUT_KEY = 'parkease_ai_voice_output_enabled';
+
+    let autoVoiceEnabled = localStorage.getItem(VOICE_OUTPUT_KEY) === 'true';
+    updateVoiceToggleUI();
+
+    // Active Speech Synthesis instance
+    let currentUtterance = null;
+    let currentlySpeakingBtn = null;
+
+    // Active Speech Recognition instance
+    let recognition = null;
+    let isListening = false;
+
+    // Initialize Web Speech Recognition
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SpeechRecognition) {
+        recognition = new SpeechRecognition();
+        recognition.lang = 'en-IN'; // Optimized for Indian English
+        recognition.continuous = false;
+        recognition.interimResults = true;
+
+        recognition.onstart = function() {
+            isListening = true;
+            voiceStatusBanner.classList.remove('hidden');
+            micBtn.classList.add('bg-rose-100', 'text-rose-600', 'border-rose-300', 'animate-pulse');
+            userInput.placeholder = "Listening... speak now into microphone";
+        };
+
+        recognition.onresult = function(event) {
+            let transcript = '';
+            for (let i = event.resultIndex; i < event.results.length; ++i) {
+                transcript += event.results[i][0].transcript;
+            }
+            userInput.value = transcript;
+        };
+
+        recognition.onerror = function(event) {
+            console.warn("Speech recognition notice:", event.error);
+            stopListening();
+        };
+
+        recognition.onend = function() {
+            stopListening();
+            // If user spoke something meaningful, automatically submit the question!
+            if (userInput.value.trim().length > 2) {
+                chatForm.dispatchEvent(new Event('submit'));
+            }
+        };
+    } else {
+        micBtn.title = "Voice input is supported in Google Chrome, Edge, and Android browsers.";
+    }
+
+    micBtn.addEventListener('click', function() {
+        if (!SpeechRecognition) {
+            alert("Speech-to-Text is not supported on this browser. Please use Chrome, Edge, or an Android browser.");
+            return;
+        }
+
+        if (isListening) {
+            recognition.stop();
+        } else {
+            // Stop any ongoing speech output first
+            stopSpeaking();
+            try {
+                recognition.start();
+            } catch(e) {
+                console.warn("Recognition already active", e);
+            }
+        }
+    });
+
+    voiceCancelBtn.addEventListener('click', function() {
+        if (recognition && isListening) {
+            recognition.abort();
+            userInput.value = '';
+            stopListening();
+        }
+    });
+
+    function stopListening() {
+        isListening = false;
+        voiceStatusBanner.classList.add('hidden');
+        micBtn.classList.remove('bg-rose-100', 'text-rose-600', 'border-rose-300', 'animate-pulse');
+        userInput.placeholder = "Type or click 🎙️ to speak your query...";
+    }
+
+    // Toggle Auto Voice Output
+    voiceToggleBtn.addEventListener('click', function() {
+        autoVoiceEnabled = !autoVoiceEnabled;
+        localStorage.setItem(VOICE_OUTPUT_KEY, autoVoiceEnabled);
+        updateVoiceToggleUI();
+        if (!autoVoiceEnabled) {
+            stopSpeaking();
+        }
+    });
+
+    function updateVoiceToggleUI() {
+        if (autoVoiceEnabled) {
+            voiceToggleLabel.innerText = "Auto-Voice: ON";
+            voiceToggleIcon.innerText = "🔊";
+            voiceToggleBtn.classList.add('bg-emerald-600', 'text-white', 'border-emerald-500');
+            voiceToggleBtn.classList.remove('text-slate-300', 'border-forest-800');
+        } else {
+            voiceToggleLabel.innerText = "Auto-Voice: OFF";
+            voiceToggleIcon.innerText = "🔇";
+            voiceToggleBtn.classList.remove('bg-emerald-600', 'text-white', 'border-emerald-500');
+            voiceToggleBtn.classList.add('text-slate-300', 'border-forest-800');
+        }
+    }
+
+    // Speech Synthesis: Clean markdown text for natural reading
+    function cleanTextForSpeech(raw) {
+        if (!raw) return '';
+        return raw
+            .replace(/```[\s\S]*?```/g, ' ')
+            .replace(/`([^`]+)`/g, '$1')
+            .replace(/\*\*(.*?)\*\*/g, '$1')
+            .replace(/\*(.*?)\*/g, '$1')
+            .replace(/•/g, ',')
+            .replace(/₹/g, 'Rupees ')
+            .replace(/[👋🚗🎫⚡📍💰🔄🚑📱🤖✕✓★]/g, '')
+            .replace(/https?:\/\/\S+/g, '')
+            .replace(/\n+/g, '. ')
+            .trim();
+    }
+
+    // Speech Output Controller
+    function speakText(text, btnElement = null) {
+        if (!('speechSynthesis' in window)) return;
+        
+        stopSpeaking();
+
+        const clean = cleanTextForSpeech(text);
+        if (!clean) return;
+
+        currentUtterance = new SpeechSynthesisUtterance(clean);
+        currentUtterance.rate = 1.0;
+        currentUtterance.pitch = 1.0;
+
+        // Pick best available English voice
+        const voices = window.speechSynthesis.getVoices();
+        const preferredVoice = voices.find(v => v.lang.includes('en-IN')) || 
+                               voices.find(v => v.lang.includes('en-GB')) || 
+                               voices.find(v => v.lang.includes('en-US')) || 
+                               voices[0];
+        if (preferredVoice) {
+            currentUtterance.voice = preferredVoice;
+        }
+
+        if (btnElement) {
+            currentlySpeakingBtn = btnElement;
+            btnElement.innerHTML = `<span>⏹️</span><span>Stop</span>`;
+            btnElement.classList.add('bg-emerald-100', 'text-emerald-800', 'font-bold');
+        }
+
+        currentUtterance.onend = function() {
+            resetCurrentSpeakingBtn();
+        };
+
+        currentUtterance.onerror = function() {
+            resetCurrentSpeakingBtn();
+        };
+
+        window.speechSynthesis.speak(currentUtterance);
+    }
+
+    function stopSpeaking() {
+        if ('speechSynthesis' in window && window.speechSynthesis.speaking) {
+            window.speechSynthesis.cancel();
+        }
+        resetCurrentSpeakingBtn();
+    }
+
+    function resetCurrentSpeakingBtn() {
+        if (currentlySpeakingBtn) {
+            currentlySpeakingBtn.innerHTML = `<span>🔊</span><span>Listen</span>`;
+            currentlySpeakingBtn.classList.remove('bg-emerald-100', 'text-emerald-800', 'font-bold');
+            currentlySpeakingBtn = null;
+        }
+    }
 
     // Toggle Modal
     launcher.addEventListener('click', () => {
@@ -99,16 +320,26 @@
     });
 
     closeBtn.addEventListener('click', () => {
+        stopSpeaking();
+        if (recognition && isListening) recognition.stop();
         modal.classList.add('hidden');
         launcher.classList.remove('hidden');
     });
 
     resetBtn.addEventListener('click', () => {
+        stopSpeaking();
         sessionStorage.removeItem(STORAGE_KEY);
         chatHistory = [];
         messagesContainer.innerHTML = '';
         sendBotWelcome();
     });
+
+    // Load voices in background
+    if ('speechSynthesis' in window) {
+        window.speechSynthesis.onvoiceschanged = () => {
+            window.speechSynthesis.getVoices();
+        };
+    }
 
     // Load or initialize chat
     const saved = sessionStorage.getItem(STORAGE_KEY);
@@ -141,6 +372,7 @@
         const text = userInput.value.trim();
         if (!text) return;
 
+        stopSpeaking();
         appendMessage('user', text);
         userInput.value = '';
         showTypingIndicator();
@@ -156,8 +388,14 @@
         .then(res => res.json())
         .then(data => {
             removeTypingIndicator();
-            appendMessage('assistant', data.reply, data.cards);
+            const newMsgEl = appendMessage('assistant', data.reply, data.cards);
             renderSuggestions(data.suggestions);
+
+            // If auto voice output is enabled, read response aloud immediately!
+            if (autoVoiceEnabled) {
+                const btn = newMsgEl ? newMsgEl.querySelector('.ai-tts-btn') : null;
+                speakText(data.reply, btn);
+            }
         })
         .catch(err => {
             removeTypingIndicator();
@@ -169,7 +407,7 @@
     function appendMessage(role, text, cards) {
         chatHistory.push({ role, text, cards: cards || [] });
         sessionStorage.setItem(STORAGE_KEY, JSON.stringify(chatHistory));
-        renderMessageUI(role, text, cards);
+        return renderMessageUI(role, text, cards);
     }
 
     function renderMessageUI(role, text, cards) {
@@ -212,12 +450,36 @@
                 <div class="max-w-[85%] px-3.5 py-2.5 rounded-2xl rounded-tl-none bg-white border border-slate-200/90 text-slate-800 shadow-xs leading-relaxed">
                     <div>${formatMarkdown(text)}</div>
                     ${cardsHtml}
+                    <!-- Message Footer with Listen / Voice Button -->
+                    <div class="mt-2.5 pt-1.5 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-400">
+                        <span class="flex items-center gap-1">✨ AI Copilot</span>
+                        <button type="button" 
+                                class="ai-tts-btn inline-flex items-center gap-1 px-2 py-0.5 rounded-full hover:bg-emerald-50 hover:text-emerald-700 text-slate-500 font-medium transition-colors"
+                                title="Hear this response spoken out loud">
+                            <span>🔊</span>
+                            <span>Listen</span>
+                        </button>
+                    </div>
                 </div>
             `;
+
+            // Attach click handler to the Listen button
+            const ttsBtn = msgDiv.querySelector('.ai-tts-btn');
+            if (ttsBtn) {
+                ttsBtn.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    if (currentlySpeakingBtn === ttsBtn) {
+                        stopSpeaking();
+                    } else {
+                        speakText(text, ttsBtn);
+                    }
+                });
+            }
         }
 
         messagesContainer.appendChild(msgDiv);
         scrollToBottom();
+        return msgDiv;
     }
 
     function renderSuggestions(suggestions) {
