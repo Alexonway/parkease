@@ -1,92 +1,172 @@
-{% extends 'base.html' %}
+{% extends 'admin_base.html' %}
 
-{% block title %}Administrator Operations Console — {{ BRAND_NAME }}{% endblock %}
+{% block title %}Executive Operations Console — {{ BRAND_NAME }}{% endblock %}
 
 {% block content %}
-<div class="bg-forest-950 text-white py-10 border-b border-forest-900">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+<!-- OPERATIONS COMMAND BANNER -->
+<div class="bg-slate-900 border-b border-slate-800 py-8 relative overflow-hidden">
+    <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-emerald-900/15 via-transparent to-transparent pointer-events-none"></div>
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div>
-                <div class="inline-flex items-center space-x-2 px-2.5 py-1 rounded bg-forest-900 border border-forest-800 text-emerald-400 text-xs font-semibold">
-                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                <div class="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-mono font-bold">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
                     <span>ENTERPRISE OPERATOR PORTAL</span>
                 </div>
-                <h1 class="font-classic text-3xl font-bold mt-2">Executive Operations Console</h1>
-                <p class="text-xs text-slate-300 mt-1">Real-time facility occupancy monitoring, revenue settlement, and gate barrier control.</p>
+                <h1 class="font-classic text-3xl sm:text-4xl font-bold mt-2.5 text-white tracking-wide">
+                    Executive Operations Console
+                </h1>
+                <p class="text-xs sm:text-sm text-slate-400 mt-1 max-w-2xl">
+                    Real-time facility occupancy monitoring, revenue settlement, and gate barrier control. Tailored for system administrators and gate attendants.
+                </p>
             </div>
             
-            <div class="flex items-center space-x-3">
-                <a href="{% url 'verify_ticket' %}" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors flex items-center gap-1.5 shadow-sm">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"></path></svg>
-                    Launch Gate Scanner
+            <!-- Quick Launcher Actions -->
+            <div class="flex flex-wrap items-center gap-3">
+                <a href="{% url 'admin_scanner' %}" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-slate-950 font-bold text-xs transition-all flex items-center gap-2 shadow-command-glow">
+                    <svg class="w-4 h-4 text-slate-950" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"></path></svg>
+                    <span>Launch Gate Scanner</span>
                 </a>
-                <a href="{% url 'admin_logout' %}" class="px-3.5 py-2 rounded-xl bg-forest-900 hover:bg-rose-900 text-slate-300 hover:text-white text-xs font-semibold border border-forest-800 transition-colors flex items-center gap-1.5 shadow-sm">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
-                    End Operator Session
+
+                <a href="{% url 'admin_automations' %}" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-750 text-slate-200 hover:text-white border border-slate-700 text-xs font-semibold transition-colors flex items-center gap-2">
+                    <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                    <span>Smart Automations</span>
+                </a>
+
+                <a href="#register-facility" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-750 text-slate-200 hover:text-white border border-slate-700 text-xs font-semibold transition-colors flex items-center gap-2">
+                    <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg>
+                    <span>+ New Facility</span>
                 </a>
             </div>
         </div>
     </div>
 </div>
 
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10">
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
     
-    <!-- KPI Overview Cards -->
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-6">
-        <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-classic">
-            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Total Revenue</span>
-            <p class="font-classic text-3xl font-bold text-forest-950 mt-2">{{ CURRENCY_SYMBOL }}{{ total_revenue|floatformat:2 }}</p>
-            <p class="text-[11px] text-emerald-600 mt-1 font-semibold">100% verified settlements</p>
-        </div>
-
-        <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-classic">
-            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Network Occupancy</span>
-            <p class="font-classic text-3xl font-bold text-emerald-600 mt-2">{{ occupancy_rate }}%</p>
-            <p class="text-[11px] text-slate-500 mt-1">{{ occupied_slots }} / {{ total_slots }} bays occupied</p>
-        </div>
-
-        <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-classic">
-            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Total Facilities</span>
-            <p class="font-classic text-3xl font-bold text-forest-950 mt-2">{{ total_facilities }}</p>
-            <p class="text-[11px] text-slate-500 mt-1">Multi-level garages & hubs</p>
-        </div>
-
-        <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-classic">
-            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Recent Bookings</span>
-            <p class="font-classic text-3xl font-bold text-forest-950 mt-2">{{ all_bookings.count }}</p>
-            <p class="text-[11px] text-slate-500 mt-1">Digital passes generated</p>
-        </div>
-    </div>
-
-    <!-- QR Scanner & Gate Barrier Controller Quick Launch Banner -->
-    <div class="bg-gradient-to-r from-emerald-950 via-forest-950 to-slate-900 text-white rounded-3xl p-6 sm:p-7 border border-emerald-800/40 shadow-classic-lg flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div class="space-y-1.5">
-            <div class="inline-flex items-center space-x-2 px-2.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[11px] font-bold tracking-wide">
-                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-                <span>PHYSICAL BARRIER & QR SENSOR SUITE</span>
+    <!-- KPI HUD: 4 TELEMETRY TILES -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
+        
+        <!-- Total Revenue -->
+        <div class="bg-slate-900/90 rounded-2xl p-5 border border-slate-800 shadow-command relative overflow-hidden group hover:border-slate-700 transition-colors">
+            <div class="flex items-center justify-between">
+                <span class="text-[11px] font-mono uppercase tracking-wider text-slate-400">Total Revenue</span>
+                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
             </div>
-            <h3 class="font-classic text-xl font-bold">Admin Working QR Reader & Gate Scanner</h3>
-            <p class="text-xs text-slate-300 max-w-xl">
-                Scan driver tickets using your laptop webcam or mobile camera to automatically verify paid reservations, trigger physical gate barrier check-in, and release occupied bays upon exit.
+            <p class="font-classic text-2xl sm:text-3xl font-bold text-white mt-2">
+                {{ CURRENCY_SYMBOL }}{{ total_revenue|floatformat:2 }}
+            </p>
+            <div class="mt-2 flex items-center gap-1.5 text-[11px] text-emerald-400 font-medium">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                <span>100% verified settlements</span>
+            </div>
+        </div>
+
+        <!-- Network Occupancy -->
+        <div class="bg-slate-900/90 rounded-2xl p-5 border border-slate-800 shadow-command relative overflow-hidden group hover:border-slate-700 transition-colors">
+            <div class="flex items-center justify-between">
+                <span class="text-[11px] font-mono uppercase tracking-wider text-slate-400">Network Occupancy</span>
+                <span class="text-[10px] font-mono text-emerald-400 font-bold">{{ occupancy_rate }}%</span>
+            </div>
+            <p class="font-classic text-2xl sm:text-3xl font-bold text-emerald-400 mt-2">
+                {{ occupancy_rate }}%
+            </p>
+            <!-- Progress Bar -->
+            <div class="w-full bg-slate-800 h-1.5 rounded-full mt-2.5 overflow-hidden">
+                <div class="bg-emerald-500 h-full rounded-full transition-all duration-500" style="width: {{ occupancy_rate }}%;"></div>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-1.5">
+                {{ occupied_slots }} / {{ total_slots }} bays occupied
             </p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-3">
-            <a href="{% url 'verify_ticket' %}" class="px-6 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-forest-950 font-bold text-xs shadow-md transition-all flex items-center gap-2">
-                <svg class="w-4 h-4 text-forest-950" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"></path></svg>
-                Launch QR Camera Scanner & Gate
+        <!-- Managed Facilities -->
+        <div class="bg-slate-900/90 rounded-2xl p-5 border border-slate-800 shadow-command relative overflow-hidden group hover:border-slate-700 transition-colors">
+            <div class="flex items-center justify-between">
+                <span class="text-[11px] font-mono uppercase tracking-wider text-slate-400">Total Facilities</span>
+                <span class="text-[10px] font-mono text-cyan-400 font-bold">ONLINE</span>
+            </div>
+            <p class="font-classic text-2xl sm:text-3xl font-bold text-white mt-2">
+                {{ total_facilities }}
+            </p>
+            <p class="text-[11px] text-slate-400 mt-2">
+                Multi-level garages & hubs
+            </p>
+        </div>
+
+        <!-- Digital Gate Passes Generated -->
+        <div class="bg-slate-900/90 rounded-2xl p-5 border border-slate-800 shadow-command relative overflow-hidden group hover:border-slate-700 transition-colors">
+            <div class="flex items-center justify-between">
+                <span class="text-[11px] font-mono uppercase tracking-wider text-slate-400">Recent Bookings</span>
+                <span class="text-[10px] font-mono text-indigo-400 font-bold">ACTIVE</span>
+            </div>
+            <p class="font-classic text-2xl sm:text-3xl font-bold text-white mt-2">
+                {{ all_bookings.count }}
+            </p>
+            <p class="text-[11px] text-slate-400 mt-2">
+                Digital passes generated
+            </p>
+        </div>
+    </div>
+
+    <!-- GATE SCANNER & BARRIER CONTROLLER LAUNCHER (PRIMARY OPERATIONAL TOOL) -->
+    <div class="bg-gradient-to-r from-emerald-950 via-slate-900 to-slate-900 border border-emerald-500/30 rounded-3xl p-6 sm:p-7 shadow-command relative overflow-hidden">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-6 relative">
+            <div class="space-y-2">
+                <div class="inline-flex items-center space-x-2 px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-mono font-bold tracking-wider">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span>PHYSICAL BARRIER & QR SENSOR SUITE</span>
+                </div>
+                <h2 class="font-classic text-xl sm:text-2xl font-bold text-white">
+                    Admin Working QR Reader & Gate Scanner
+                </h2>
+                <p class="text-xs text-slate-300 max-w-xl">
+                    Scan driver tickets using your laptop webcam or mobile camera to automatically verify paid reservations, trigger physical gate barrier check-in, and release occupied bays upon exit.
+                </p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3 shrink-0">
+                <a href="{% url 'verify_ticket' %}" class="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold text-xs shadow-command-glow transition-all flex items-center gap-2.5">
+                    <svg class="w-5 h-5 text-slate-950" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"></path></svg>
+                    <span>Launch QR Camera Scanner & Gate</span>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- SMART AUTOMATIONS STATUS RIBBON -->
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-command flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="flex items-center gap-4">
+            <div class="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center text-xl shrink-0">
+                ⚡
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h3 class="font-classic text-base font-bold text-white">Smart Automations & Operations Engine</h3>
+                    <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/10 text-amber-400 border border-amber-500/30">CRON READY</span>
+                </div>
+                <p class="text-xs text-slate-400 mt-0.5">
+                    No-show releases (20-min grace), overstay penalty calculation ($1.5\times$ rate), and bay self-healing.
+                </p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+            <a href="{% url 'admin_automations' %}" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition-colors flex items-center gap-1.5">
+                <span>View Automations Console</span>
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
             </a>
         </div>
     </div>
 
-    <!-- Live Bookings Real-time Feed -->
-    <div class="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-classic space-y-6">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 gap-2">
+    <!-- LIVE BOOKINGS REAL-TIME OPERATIONAL FEED -->
+    <div class="bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-800 shadow-command space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-800 gap-2">
             <div>
-                <h3 class="font-classic text-xl font-bold text-forest-950">Recent Driver Bookings & Gate Passes</h3>
+                <h3 class="font-classic text-xl font-bold text-white">Recent Driver Bookings & Gate Passes</h3>
                 <p class="text-xs text-slate-400">Live operational stream across all partner garages</p>
             </div>
-            <span class="text-xs font-mono font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-lg border border-emerald-200">
+            <span class="text-xs font-mono font-bold text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-lg border border-emerald-500/30">
                 SYSTEM OPERATIONAL
             </span>
         </div>
@@ -94,7 +174,7 @@
         <div class="overflow-x-auto">
             <table class="w-full text-left text-xs">
                 <thead>
-                    <tr class="text-slate-400 uppercase tracking-wider border-b border-slate-100 pb-3">
+                    <tr class="text-slate-400 font-mono uppercase tracking-wider border-b border-slate-800 pb-3">
                         <th class="py-3 font-semibold">Ref Code</th>
                         <th class="py-3 font-semibold">Driver</th>
                         <th class="py-3 font-semibold">Facility & Bay</th>
@@ -105,43 +185,45 @@
                         <th class="py-3 font-semibold text-right">Actions</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-100 font-medium text-slate-700">
+                <tbody class="divide-y divide-slate-800 font-medium text-slate-300">
                     {% for b in all_bookings %}
-                        <tr class="hover:bg-slate-50/80 transition-colors">
-                            <td class="py-3.5 font-mono font-bold text-forest-950">
+                        <tr class="hover:bg-slate-850/60 transition-colors">
+                            <td class="py-3.5 font-mono font-bold text-emerald-400">
                                 {{ b.reference_code }}
                             </td>
                             <td class="py-3.5">
-                                <span class="font-bold text-slate-800">{{ b.guest_name }}</span>
-                                <span class="block text-[11px] text-slate-400">{{ b.guest_email }}</span>
+                                <span class="font-bold text-white">{{ b.guest_name }}</span>
+                                <span class="block text-[11px] text-slate-500">{{ b.guest_email }}</span>
                             </td>
                             <td class="py-3.5">
-                                <span class="font-semibold text-slate-800">{{ b.facility.name }}</span>
-                                <span class="block text-[11px] text-emerald-700 font-mono font-bold">Bay {{ b.slot.slot_number }}</span>
+                                <span class="font-semibold text-slate-200">{{ b.facility.name }}</span>
+                                <span class="block text-[11px] text-emerald-400 font-mono font-bold">Bay {{ b.slot.slot_number }}</span>
                             </td>
-                            <td class="py-3.5 font-mono font-bold text-slate-900 uppercase">
-                                {{ b.vehicle_plate }}
+                            <td class="py-3.5">
+                                <span class="inline-block px-2 py-0.5 rounded font-mono font-bold uppercase text-[11px] bg-slate-800 text-slate-200 border border-slate-700">
+                                    {{ b.vehicle_plate }}
+                                </span>
                             </td>
-                            <td class="py-3.5 text-[11px] text-slate-500">
+                            <td class="py-3.5 text-[11px] text-slate-400">
                                 {{ b.start_time|date:"M d, h:i A" }}
                             </td>
-                            <td class="py-3.5 font-bold text-slate-900">
+                            <td class="py-3.5 font-bold text-white">
                                 {{ CURRENCY_SYMBOL }}{{ b.total_price }}
                             </td>
                             <td class="py-3.5">
-                                <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase {% if b.status == 'confirmed' %}bg-emerald-50 text-emerald-700 border border-emerald-200{% elif b.status == 'checked_in' %}bg-sky-50 text-sky-700 border border-sky-200{% elif b.status == 'completed' %}bg-slate-100 text-slate-600{% else %}bg-rose-50 text-rose-700 border border-rose-200{% endif %}">
+                                <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase {% if b.status == 'confirmed' %}bg-emerald-500/10 text-emerald-400 border border-emerald-500/30{% elif b.status == 'checked_in' %}bg-cyan-500/10 text-cyan-400 border border-cyan-500/30{% elif b.status == 'completed' %}bg-slate-800 text-slate-400 border border-slate-700{% else %}bg-rose-500/10 text-rose-400 border border-rose-500/30{% endif %}">
                                     {{ b.get_status_display }}
                                 </span>
                             </td>
                             <td class="py-3.5 text-right">
-                                <a href="{% url 'verify_ticket_ref' reference=b.reference_code %}" class="px-2.5 py-1 rounded-lg bg-forest-900 text-white hover:bg-forest-950 text-[11px] font-semibold transition-colors">
+                                <a href="{% url 'verify_ticket_ref' reference=b.reference_code %}" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 hover:text-emerald-300 border border-slate-700 text-[11px] font-semibold transition-colors inline-flex items-center gap-1">
                                     Gate Check &rarr;
                                 </a>
                             </td>
                         </tr>
                     {% empty %}
                         <tr>
-                            <td colspan="8" class="text-center py-6 text-slate-400 italic">No bookings recorded yet.</td>
+                            <td colspan="8" class="text-center py-6 text-slate-500 italic">No bookings recorded yet.</td>
                         </tr>
                     {% endfor %}
                 </tbody>
@@ -149,108 +231,108 @@
         </div>
     </div>
 
-    <!-- SQL Database Foundation & Export Card -->
-    <div class="bg-forest-950 text-white rounded-3xl p-6 sm:p-8 border border-forest-900 shadow-classic flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div class="space-y-1">
-            <div class="inline-flex items-center space-x-2 px-2.5 py-0.5 rounded bg-emerald-950/80 border border-emerald-800 text-emerald-400 text-[11px] font-semibold">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+    <!-- SQL DATABASE FOUNDATION & EXPORT CARD -->
+    <div id="sql-foundation" class="bg-slate-900 text-white rounded-3xl p-6 sm:p-8 border border-slate-800 shadow-command flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div class="space-y-1.5">
+            <div class="inline-flex items-center space-x-2 px-2.5 py-0.5 rounded-full bg-teal-500/10 border border-teal-500/30 text-teal-400 text-[10px] font-mono font-semibold">
+                <span class="w-1.5 h-1.5 rounded-full bg-teal-400"></span>
                 <span>AUTOMATIC DATABASE SYNCHRONIZATION</span>
             </div>
             <h3 class="font-classic text-xl font-bold">SQL Database Storage & Export Script</h3>
-            <p class="text-xs text-slate-300 max-w-2xl">
-                Every newly registered place and rewritten facility is automatically exported to <strong>parkease_facilities_export.sql</strong>.
-                Compatible with Microsoft SQL Server 2025, Azure Data Studio, and MySQL.
+            <p class="text-xs text-slate-400 max-w-2xl">
+                Every newly registered place and rewritten facility is automatically exported to <strong class="text-teal-400 font-mono">parkease_facilities_export.sql</strong>.
+                Fully compatible with Microsoft SQL Server 2025, Azure Data Studio, and MySQL.
             </p>
         </div>
 
         <div class="flex flex-wrap items-center gap-3">
-            <a href="{% url 'admin_sql_sync' %}" class="px-4 py-2.5 rounded-xl bg-forest-900 hover:bg-forest-800 text-white text-xs font-semibold border border-forest-700 transition-colors flex items-center gap-2">
-                <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+            <a href="{% url 'admin_sql_sync' %}" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition-colors flex items-center gap-2">
+                <svg class="w-4 h-4 text-teal-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
                 Re-Sync SQL File
             </a>
-            <a href="{% url 'admin_sql_export' %}" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors flex items-center gap-2">
+            <a href="{% url 'admin_sql_export' %}" class="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold shadow-sm transition-colors flex items-center gap-2">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
                 Download SQL Script (.sql)
             </a>
         </div>
     </div>
 
-    <!-- Facility Management & Add New Facility Form -->
+    <!-- FACILITY MANAGEMENT & ADD NEW FACILITY FORM -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         
         <!-- Managed Facilities List (With Rewrite / Edit Options) -->
-        <div class="lg:col-span-6 bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-classic space-y-4">
-            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h3 class="font-classic text-xl font-bold text-forest-950">
+        <div id="facility-fleet" class="lg:col-span-6 bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-800 shadow-command space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 class="font-classic text-xl font-bold text-white">
                     Managed Facilities ({{ facilities.count }})
                 </h3>
                 <span class="text-[11px] text-slate-400 font-medium">Click Rewrite to edit photos & details</span>
             </div>
 
-            <div class="divide-y divide-slate-100 text-xs">
+            <div class="divide-y divide-slate-800 text-xs">
                 {% for f in facilities %}
-                    <div class="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/60 p-2 rounded-2xl transition-colors">
-                        <div class="flex items-center space-x-3">
-                            <div class="relative w-14 h-14 rounded-xl overflow-hidden shrink-0 border border-slate-200 shadow-xs">
+                    <div class="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-850/60 p-2.5 rounded-2xl transition-colors">
+                        <div class="flex items-center space-x-3.5">
+                            <div class="relative w-14 h-14 rounded-xl overflow-hidden shrink-0 border border-slate-700 shadow-xs bg-slate-800">
                                 <img src="{{ f.image_url }}" alt="{{ f.name }}" class="w-full h-full object-cover">
                             </div>
                             <div>
                                 <div class="flex items-center gap-1.5">
-                                    <h4 class="font-bold text-sm text-slate-900">{{ f.name }}</h4>
+                                    <h4 class="font-bold text-sm text-white">{{ f.name }}</h4>
                                     {% if f.is_featured %}
-                                        <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-50 text-amber-700 border border-amber-200">Featured</span>
+                                        <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/30">Featured</span>
                                     {% endif %}
                                 </div>
                                 <p class="text-slate-400 mt-0.5">{{ f.city }} • {{ CURRENCY_SYMBOL }}{{ f.hourly_rate }}/hr • {{ f.slots.count }} Total Bays</p>
                                 {% if f.gallery_images %}
-                                    <span class="text-[10px] text-emerald-600 font-medium">+{{ f.gallery_images|length }} Gallery Photos</span>
+                                    <span class="text-[10px] text-emerald-400 font-medium">+{{ f.gallery_images|length }} Gallery Photos</span>
                                 {% endif %}
                             </div>
                         </div>
 
                         <div class="flex flex-wrap items-center gap-1.5 shrink-0">
                             <!-- Rewrite / Edit Button -->
-                            <a href="{% url 'admin_facility_edit' facility_id=f.id %}" class="px-3 py-1.5 rounded-lg bg-forest-900 hover:bg-forest-950 text-white font-semibold text-[11px] transition-colors flex items-center gap-1 shadow-xs">
+                            <a href="{% url 'admin_facility_edit' facility_id=f.id %}" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-750 text-white font-semibold text-[11px] border border-slate-700 transition-colors flex items-center gap-1">
                                 <svg class="w-3 h-3 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
                                 Rewrite / Edit
                             </a>
 
                             <!-- Toggle Status -->
-                            <a href="{% url 'admin_facility_toggle' facility_id=f.id %}" class="px-2.5 py-1.5 rounded-lg text-[10px] font-bold transition-colors {% if f.is_active %}bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100{% else %}bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100{% endif %}">
+                            <a href="{% url 'admin_facility_toggle' facility_id=f.id %}" class="px-2.5 py-1.5 rounded-lg text-[10px] font-bold transition-colors {% if f.is_active %}bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/20{% else %}bg-rose-500/10 text-rose-400 border border-rose-500/30 hover:bg-rose-500/20{% endif %}">
                                 {% if f.is_active %}Active{% else %}Deactivated{% endif %}
                             </a>
 
-                            <a href="{% url 'facility_detail' slug=f.slug %}" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-[11px] transition-colors">
+                            <a href="{% url 'facility_detail' slug=f.slug %}" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-[11px] border border-slate-700 transition-colors">
                                 View &rarr;
                             </a>
                         </div>
                     </div>
                 {% empty %}
-                    <p class="text-slate-400 py-6 text-center italic">No facilities created yet.</p>
+                    <p class="text-slate-500 py-6 text-center italic">No facilities created yet.</p>
                 {% endfor %}
             </div>
         </div>
 
-        <!-- Register New Parking Facility Form (With Multi-Images & Full Details) -->
-        <div class="lg:col-span-6 bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-classic space-y-4">
-            <div class="border-b border-slate-100 pb-3">
-                <h3 class="font-classic text-xl font-bold text-forest-950">
+        <!-- Register New Parking Facility Form -->
+        <div id="register-facility" class="lg:col-span-6 bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-800 shadow-command space-y-4">
+            <div class="border-b border-slate-800 pb-3">
+                <h3 class="font-classic text-xl font-bold text-white">
                     Register New Parking Facility
                 </h3>
-                <p class="text-xs text-slate-500 mt-0.5">Upload photos from PC or paste web links. All details are saved and synced to the SQL file.</p>
+                <p class="text-xs text-slate-400 mt-0.5">Upload photos from PC or paste web links. All details are saved and synced to the SQL file.</p>
             </div>
 
             <form method="POST" enctype="multipart/form-data" class="space-y-3.5 text-xs">
                 {% csrf_token %}
 
-                <!-- Red Alert Error Popup Box -->
+                <!-- Error Box -->
                 {% if facility_form.errors %}
-                    <div class="bg-rose-50 border-2 border-rose-500 rounded-2xl p-4 text-rose-900 shadow-md space-y-2 animate-shake">
-                        <div class="flex items-center gap-2 font-bold text-sm text-rose-700">
-                            <svg class="w-5 h-5 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                    <div class="bg-rose-950/80 border-2 border-rose-600 rounded-2xl p-4 text-rose-200 shadow-md space-y-2">
+                        <div class="flex items-center gap-2 font-bold text-sm text-rose-300">
+                            <svg class="w-5 h-5 text-rose-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
                             <span>Missing or Invalid Information:</span>
                         </div>
-                        <ul class="list-disc list-inside text-xs space-y-1 text-rose-800 font-semibold pl-1">
+                        <ul class="list-disc list-inside text-xs space-y-1 text-rose-300 font-medium pl-1">
                             {% for field in facility_form %}
                                 {% for error in field.errors %}
                                     <li>{{ field.label }}: {{ error }}</li>
@@ -265,130 +347,130 @@
 
                 <!-- Basic Identification -->
                 <div>
-                    <label class="block font-bold uppercase text-slate-700 mb-1">Facility Name * <span class="text-rose-600 text-[10px] font-semibold">(Required)</span></label>
+                    <label class="block font-bold uppercase text-slate-300 mb-1">Facility Name * <span class="text-rose-400 text-[10px] font-semibold">(Required)</span></label>
                     {{ facility_form.name }}
-                    {% if facility_form.name.errors %}<p class="text-rose-600 text-[11px] font-bold mt-1">{{ facility_form.name.errors.0 }}</p>{% endif %}
+                    {% if facility_form.name.errors %}<p class="text-rose-400 text-[11px] font-bold mt-1">{{ facility_form.name.errors.0 }}</p>{% endif %}
                 </div>
                 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <div>
-                        <label class="block font-bold uppercase text-slate-600 mb-1">URL Identifier (Slug) <span class="text-slate-400 text-[10px] lowercase font-normal">(Optional — auto-generated from name)</span></label>
+                        <label class="block font-bold uppercase text-slate-400 mb-1">URL Identifier (Slug) <span class="text-slate-500 text-[10px] lowercase font-normal">(Optional — auto-generated from name)</span></label>
                         {{ facility_form.slug }}
                     </div>
                     <div>
-                        <label class="block font-bold uppercase text-slate-600 mb-1">Tagline <span class="text-slate-400 text-[10px] lowercase font-normal">(Optional)</span></label>
+                        <label class="block font-bold uppercase text-slate-400 mb-1">Tagline <span class="text-slate-500 text-[10px] lowercase font-normal">(Optional)</span></label>
                         {{ facility_form.tagline }}
                     </div>
                 </div>
 
                 <div>
-                    <label class="block font-bold uppercase text-slate-700 mb-1">Full Address * <span class="text-rose-600 text-[10px] font-semibold">(Required)</span></label>
+                    <label class="block font-bold uppercase text-slate-300 mb-1">Full Address * <span class="text-rose-400 text-[10px] font-semibold">(Required)</span></label>
                     {{ facility_form.address }}
-                    {% if facility_form.address.errors %}<p class="text-rose-600 text-[11px] font-bold mt-1">{{ facility_form.address.errors.0 }}</p>{% endif %}
+                    {% if facility_form.address.errors %}<p class="text-rose-400 text-[11px] font-bold mt-1">{{ facility_form.address.errors.0 }}</p>{% endif %}
                 </div>
 
                 <div class="grid grid-cols-2 gap-2">
                     <div>
-                        <label class="block font-bold uppercase text-slate-700 mb-1">City / Region * <span class="text-rose-600 text-[10px] font-semibold">(Required)</span></label>
+                        <label class="block font-bold uppercase text-slate-300 mb-1">City / Region * <span class="text-rose-400 text-[10px] font-semibold">(Required)</span></label>
                         {{ facility_form.city }}
-                        {% if facility_form.city.errors %}<p class="text-rose-600 text-[11px] font-bold mt-1">{{ facility_form.city.errors.0 }}</p>{% endif %}
+                        {% if facility_form.city.errors %}<p class="text-rose-400 text-[11px] font-bold mt-1">{{ facility_form.city.errors.0 }}</p>{% endif %}
                     </div>
                     <div>
-                        <label class="block font-bold uppercase text-slate-600 mb-1">Postal Code <span class="text-slate-400 text-[10px] lowercase font-normal">(Optional)</span></label>
+                        <label class="block font-bold uppercase text-slate-400 mb-1">Postal Code <span class="text-slate-500 text-[10px] lowercase font-normal">(Optional)</span></label>
                         {{ facility_form.postal_code }}
                     </div>
                 </div>
 
                 <div class="grid grid-cols-2 gap-2">
                     <div>
-                        <label class="block font-bold uppercase text-slate-600 mb-1">Latitude (GPS) <span class="text-slate-400 text-[10px] lowercase font-normal">(Optional)</span></label>
+                        <label class="block font-bold uppercase text-slate-400 mb-1">Latitude (GPS) <span class="text-slate-500 text-[10px] lowercase font-normal">(Optional)</span></label>
                         {{ facility_form.latitude }}
                     </div>
                     <div>
-                        <label class="block font-bold uppercase text-slate-600 mb-1">Longitude (GPS) <span class="text-slate-400 text-[10px] lowercase font-normal">(Optional)</span></label>
+                        <label class="block font-bold uppercase text-slate-400 mb-1">Longitude (GPS) <span class="text-slate-500 text-[10px] lowercase font-normal">(Optional)</span></label>
                         {{ facility_form.longitude }}
                     </div>
                 </div>
 
                 <div class="grid grid-cols-2 gap-2">
                     <div>
-                        <label class="block font-bold uppercase text-slate-600 mb-1">Hourly Tariff (₹) <span class="text-slate-400 text-[10px] lowercase font-normal">(Optional — defaults to ₹50)</span></label>
+                        <label class="block font-bold uppercase text-slate-400 mb-1">Hourly Tariff (₹) <span class="text-slate-500 text-[10px] lowercase font-normal">(Optional — defaults to ₹50)</span></label>
                         {{ facility_form.hourly_rate }}
                     </div>
                     <div>
-                        <label class="block font-bold uppercase text-slate-600 mb-1">Daily Tariff (₹) <span class="text-slate-400 text-[10px] lowercase font-normal">(Optional — defaults to ₹300)</span></label>
+                        <label class="block font-bold uppercase text-slate-400 mb-1">Daily Tariff (₹) <span class="text-slate-500 text-[10px] lowercase font-normal">(Optional — defaults to ₹300)</span></label>
                         {{ facility_form.daily_rate }}
                     </div>
                 </div>
 
-                <!-- Photos Section (Files from PC + Web URLs) -->
-                <div class="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-2.5">
+                <!-- Photos Section -->
+                <div class="p-3.5 bg-slate-850 rounded-2xl border border-slate-800 space-y-2.5">
                     <div class="flex items-center justify-between">
-                        <span class="block font-bold uppercase text-slate-700 text-[11px] tracking-wide">Place Photos & Visuals</span>
-                        <span class="text-slate-400 text-[10px] lowercase">(All Optional — auto-assigns photo if empty)</span>
+                        <span class="block font-bold uppercase text-slate-300 text-[11px] tracking-wide">Place Photos & Visuals</span>
+                        <span class="text-slate-500 text-[10px] lowercase">(Optional — auto-assigns photo if empty)</span>
                     </div>
                     
                     <div>
-                        <label class="block font-semibold text-slate-600 mb-1">1. Upload Main Hero Photo from Computer:</label>
+                        <label class="block font-medium text-slate-400 mb-1">1. Upload Main Hero Photo from Computer:</label>
                         {{ facility_form.image_file }}
                     </div>
 
                     <div>
-                        <label class="block font-semibold text-slate-600 mb-1">Or Paste Hero Photo URL:</label>
+                        <label class="block font-medium text-slate-400 mb-1">Or Paste Hero Photo URL:</label>
                         {{ facility_form.image_url }}
                     </div>
 
                     <div class="pt-1">
-                        <label class="block font-semibold text-slate-600 mb-1">2. Upload Additional Gallery Photos (Multiple Files):</label>
+                        <label class="block font-medium text-slate-400 mb-1">2. Upload Additional Gallery Photos (Multiple Files):</label>
                         {{ facility_form.gallery_files }}
                     </div>
 
                     <div>
-                        <label class="block font-semibold text-slate-600 mb-1">Or Additional Photo URLs (Comma or Newline separated):</label>
+                        <label class="block font-medium text-slate-400 mb-1">Or Additional Photo URLs (Comma or Newline separated):</label>
                         {{ facility_form.gallery_urls }}
                     </div>
                 </div>
 
                 <!-- Description & Amenities -->
                 <div>
-                    <label class="block font-bold uppercase text-slate-600 mb-1">Description <span class="text-slate-400 text-[10px] lowercase font-normal">(Optional — auto-generated if empty)</span></label>
+                    <label class="block font-bold uppercase text-slate-400 mb-1">Description <span class="text-slate-500 text-[10px] lowercase font-normal">(Optional — auto-generated if empty)</span></label>
                     {{ facility_form.description }}
                 </div>
 
                 <div>
-                    <label class="block font-bold uppercase text-slate-600 mb-1">Amenities <span class="text-slate-400 text-[10px] lowercase font-normal">(Optional — comma-separated)</span></label>
+                    <label class="block font-bold uppercase text-slate-400 mb-1">Amenities <span class="text-slate-500 text-[10px] lowercase font-normal">(Optional — comma-separated)</span></label>
                     {{ facility_form.amenities_text }}
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <div>
-                        <label class="block font-bold uppercase text-slate-600 mb-1">EV Charger Specs <span class="text-slate-400 text-[10px] lowercase font-normal">(Optional)</span></label>
+                        <label class="block font-bold uppercase text-slate-400 mb-1">EV Charger Specs <span class="text-slate-500 text-[10px] lowercase font-normal">(Optional)</span></label>
                         {{ facility_form.ev_charger_types }}
                     </div>
                     <div class="flex items-center space-x-2 pt-4">
                         {{ facility_form.ev_charging_available }}
-                        <span class="font-bold text-slate-700">EV Charging Available</span>
+                        <span class="font-bold text-slate-300">EV Charging Available</span>
                     </div>
                 </div>
 
                 <!-- Auto-Provisioning Decks & Bays -->
-                <div class="p-3 bg-emerald-50/60 rounded-2xl border border-emerald-200/60 space-y-2">
-                    <span class="block font-bold uppercase text-emerald-900 text-[11px] tracking-wide">Automatic Bay Provisioning</span>
+                <div class="p-3 bg-emerald-950/40 rounded-2xl border border-emerald-500/30 space-y-2">
+                    <span class="block font-bold uppercase text-emerald-400 text-[11px] tracking-wide font-mono">Automatic Bay Provisioning</span>
                     <div class="grid grid-cols-2 gap-2">
                         <div>
-                            <label class="block font-semibold text-slate-600 mb-1">Decks / Floors</label>
+                            <label class="block font-medium text-slate-400 mb-1">Decks / Floors</label>
                             {{ facility_form.floors_count }}
                         </div>
                         <div>
-                            <label class="block font-semibold text-slate-600 mb-1">Slots per Deck</label>
+                            <label class="block font-medium text-slate-400 mb-1">Slots per Deck</label>
                             {{ facility_form.slots_per_floor }}
                         </div>
                     </div>
                 </div>
 
                 <div class="pt-2">
-                    <button type="submit" name="create_facility" class="w-full py-3.5 rounded-xl bg-forest-900 text-white font-semibold text-xs hover:bg-forest-950 transition-colors shadow-classic flex items-center justify-center gap-2">
-                        <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg>
+                    <button type="submit" name="create_facility" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-slate-950 font-bold text-xs transition-colors shadow-command-glow flex items-center justify-center gap-2">
+                        <svg class="w-4 h-4 text-slate-950" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg>
                         Register Facility & Save to SQL File
                     </button>
                 </div>
