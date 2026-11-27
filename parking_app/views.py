@@ -22,6 +22,8 @@ from .models import (
 from .forms import UserRegistrationForm, ContactForm, ReviewForm, FacilityAdminForm
 from .utils import generate_qr_code_base64, calculate_parking_quote
 from .sql_sync import sync_facilities_to_sql
+from .automations import run_system_automations, calculate_booking_overstay
+from .ai_assistant import ParkEaseAICopilot
 
 def is_staff_or_admin(user):
     if not user.is_authenticated:
@@ -420,6 +422,7 @@ def verify_ticket_view(request, reference=None):
         except Booking.DoesNotExist:
             error_msg = f"No booking found with reference code '{ref}'. Please check and try again."
 
+    overstay_info = calculate_booking_overstay(booking) if booking else None
     is_ajax = request.headers.get('x-requested-with') == 'XMLHttpRequest' or request.GET.get('ajax') == '1'
 
     # Staff Gate Check-in / Check-out actions
@@ -446,7 +449,11 @@ def verify_ticket_view(request, reference=None):
             booking.save()
             booking.slot.status = 'available'
             booking.slot.save()
-            msg = f"Parking session completed. Slot {booking.slot.slot_number} released to available pool."
+            
+            overstay_note = ""
+            if overstay_info and overstay_info['exceeded_grace']:
+                overstay_note = f" (Overstay: {overstay_info['overstay_minutes']} mins, penalty settled: ₹{overstay_info['penalty_amount']:.2f})"
+            msg = f"Parking session completed. Slot {booking.slot.slot_number} released to available pool.{overstay_note}"
             if is_ajax:
                 return JsonResponse({
                     'success': True,
@@ -455,6 +462,7 @@ def verify_ticket_view(request, reference=None):
                     'new_status': booking.status,
                     'new_status_display': booking.get_status_display(),
                     'timestamp': booking.checked_out_at.strftime("%I:%M %p"),
+                    'overstay_info': overstay_info,
                 })
             messages.success(request, msg)
         return redirect('verify_ticket_ref', reference=booking.reference_code)
@@ -483,11 +491,13 @@ def verify_ticket_view(request, reference=None):
             'checked_in_at': booking.checked_in_at.strftime("%I:%M %p") if booking.checked_in_at else None,
             'checked_out_at': booking.checked_out_at.strftime("%I:%M %p") if booking.checked_out_at else None,
             'is_staff': is_staff_or_admin(request.user),
+            'overstay_info': overstay_info,
         })
 
     context = {
         'reference': ref,
         'booking': booking,
+        'overstay_info': overstay_info,
         'error_msg': error_msg,
         'is_staff': is_staff_or_admin(request.user),
     }
@@ -907,3 +917,94 @@ def logout_view(request):
     logout(request)
     messages.info(request, "You have been logged out safely.")
     return redirect('home')
+
+
+# --- SMART AUTOMATIONS & CONVERSATIONAL AI ---
+
+def ai_assistant_api_view(request):
+    """
+    JSON API endpoint for the ParkEase Conversational AI Copilot.
+    Handles user prompts, semantic parsing, booking tracking, and facility lookups.
+    """
+    message = ""
+    if request.method == 'POST':
+        try:
+            data = json.loads(request.body)
+            message = data.get('message', '').strip()
+        except (json.JSONDecodeError, AttributeError):
+            message = request.POST.get('message', '').strip()
+    else:
+        message = request.GET.get('message', '').strip() or request.GET.get('q', '').strip()
+
+    copilot = ParkEaseAICopilot()
+    result = copilot.process_message(message, user=request.user)
+    return JsonResponse(result)
+
+
+@admin_required
+def admin_automations_view(request):
+    """
+    Executive Console for Smart Operations & Background Automations.
+    Displays live no-show release queues, overstay incidents, and system health.
+    """
+    now = timezone.now()
+    cutoff_20m = now - timedelta(minutes=20)
+
+    # Active monitoring metrics
+    no_show_candidates = Booking.objects.filter(
+        status='confirmed',
+        checked_in_at__isnull=True,
+        start_time__lt=cutoff_20m
+    ).select_related('facility', 'slot').order_by('start_time')
+
+    overstay_active_vehicles = Booking.objects.filter(
+        status='checked_in',
+        end_time__lt=now
+    ).select_related('facility', 'slot').order_by('end_time')
+
+    total_facilities = ParkingFacility.objects.count()
+    total_slots = ParkingSlot.objects.count()
+    occupied_slots = ParkingSlot.objects.filter(status='occupied').count()
+    available_slots = ParkingSlot.objects.filter(status='available').count()
+
+    # Calculate active overstay details for table
+    overstay_list = []
+    for b in overstay_active_vehicles:
+        info = calculate_booking_overstay(b, current_time=now)
+        overstay_list.append({
+            'booking': b,
+            'overstay_info': info,
+        })
+
+    context = {
+        'now': now,
+        'no_show_candidates': no_show_candidates,
+        'overstay_list': overstay_list,
+        'total_facilities': total_facilities,
+        'total_slots': total_slots,
+        'occupied_slots': occupied_slots,
+        'available_slots': available_slots,
+    }
+    return render(request, 'admin_automations.html', context)
+
+
+@admin_required
+def admin_automations_run_view(request):
+    """
+    Manually triggers the Smart Operations Automation Engine via 1-click button.
+    Supports both AJAX JSON responses and standard browser redirects.
+    """
+    grace_minutes = int(request.GET.get('grace', 20))
+    result = run_system_automations(no_show_grace_minutes=grace_minutes)
+
+    if request.headers.get('x-requested-with') == 'XMLHttpRequest' or request.GET.get('ajax') == '1':
+        return JsonResponse(result)
+
+    summary = result['summary']
+    msg = (
+        f"Smart Automations Cycle Executed: {summary['no_shows_released']} no-show bays released, "
+        f"{summary['overstays_flagged']} overstay vehicles flagged, {summary['slots_recovered']} slots self-healed."
+    )
+    messages.success(request, msg)
+    return redirect('admin_automations')
+

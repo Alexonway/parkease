@@ -1,3 +1,4 @@
+import json
 from django.test import TestCase, Client
 from django.contrib.auth.models import User
 from django.utils import timezone
@@ -373,3 +374,115 @@ class ParkingSystemTests(TestCase):
         self.slot.refresh_from_db()
         self.assertEqual(booking.status, 'completed')
         self.assertEqual(self.slot.status, 'available')
+
+    def test_smart_automations_no_show_and_overstay(self):
+        """Test background automations: no-show release, overstay calculation, and slot healing."""
+        from parking_app.automations import run_system_automations, calculate_booking_overstay
+
+        # 1. Create a no-show booking (started 45 mins ago, never checked in)
+        past_start = timezone.now() - timedelta(minutes=45)
+        past_end = past_start + timedelta(hours=2)
+        no_show_booking = Booking.objects.create(
+            guest_name="No Show Driver",
+            guest_email="noshow@example.com",
+            guest_phone="555-0000",
+            facility=self.facility,
+            floor=self.floor,
+            slot=self.slot,
+            vehicle_plate="DL-01-NS-1111",
+            start_time=past_start,
+            end_time=past_end,
+            hourly_rate=Decimal("50.00"),
+            base_price=Decimal("100.00"),
+            service_fee=Decimal("1.50"),
+            tax_amount=Decimal("18.00"),
+            total_price=Decimal("119.50"),
+            status='confirmed',
+        )
+        self.slot.status = 'occupied'
+        self.slot.save()
+
+        # Run automations
+        result = run_system_automations(no_show_grace_minutes=20)
+        self.assertTrue(result['success'])
+        self.assertGreaterEqual(result['summary']['no_shows_released'], 1)
+
+        no_show_booking.refresh_from_db()
+        self.slot.refresh_from_db()
+        self.assertEqual(no_show_booking.status, 'cancelled')
+        self.assertIn('No-Show', no_show_booking.cancellation_reason)
+        self.assertEqual(self.slot.status, 'available')
+
+        # 2. Test overstay calculation
+        checked_in_booking = Booking.objects.create(
+            guest_name="Overstay Driver",
+            guest_email="overstay@example.com",
+            guest_phone="555-2222",
+            facility=self.facility,
+            floor=self.floor,
+            slot=self.slot,
+            vehicle_plate="UP-16-OV-2222",
+            start_time=timezone.now() - timedelta(hours=3),
+            end_time=timezone.now() - timedelta(minutes=50), # 50 mins past end time
+            hourly_rate=Decimal("50.00"),
+            base_price=Decimal("100.00"),
+            service_fee=Decimal("1.50"),
+            tax_amount=Decimal("18.00"),
+            total_price=Decimal("119.50"),
+            status='checked_in',
+            checked_in_at=timezone.now() - timedelta(hours=3),
+        )
+        overstay = calculate_booking_overstay(checked_in_booking)
+        self.assertTrue(overstay['has_overstay'])
+        self.assertTrue(overstay['exceeded_grace'])
+        self.assertEqual(overstay['overstay_hours'], 1)
+        self.assertGreater(overstay['penalty_amount'], 0)
+
+        # 3. Test Admin Automations UI
+        self.client.login(username="adminuser", password="AdminPassword123!")
+        res_ui = self.client.get('/admin-portal/automations/')
+        self.assertEqual(res_ui.status_code, 200)
+        self.assertContains(res_ui, "Smart Operations & Automations Console")
+
+        # Test AJAX Run Endpoint
+        res_run = self.client.get('/admin-portal/automations/run/?ajax=1', headers={'X-Requested-With': 'XMLHttpRequest'})
+        self.assertEqual(res_run.status_code, 200)
+        self.assertTrue(res_run.json()['success'])
+
+    def test_ai_copilot_assistant_api(self):
+        """Test ParkEase Conversational AI Copilot NLP API."""
+        # Test Greeting
+        res_greet = self.client.get('/api/ai-copilot/?message=hello')
+        self.assertEqual(res_greet.status_code, 200)
+        data_greet = res_greet.json()
+        self.assertEqual(data_greet['intent'], 'greeting')
+        self.assertTrue(len(data_greet['suggestions']) > 0)
+
+        # Test EV Search
+        res_ev = self.client.post(
+            '/api/ai-copilot/',
+            data=json.dumps({'message': 'Where can I find EV superchargers?'}),
+            content_type='application/json'
+        )
+        self.assertEqual(res_ev.status_code, 200)
+        data_ev = res_ev.json()
+        self.assertEqual(data_ev['intent'], 'ev_search')
+
+        # Test Pricing
+        res_price = self.client.post(
+            '/api/ai-copilot/',
+            data=json.dumps({'message': 'What are your parking tariffs and rates?'}),
+            content_type='application/json'
+        )
+        self.assertEqual(res_price.status_code, 200)
+        self.assertEqual(res_price.json()['intent'], 'pricing_info')
+
+        # Test Emergency Protocol
+        res_emerg = self.client.post(
+            '/api/ai-copilot/',
+            data=json.dumps({'message': 'Can an ambulance get emergency priority?'}),
+            content_type='application/json'
+        )
+        self.assertEqual(res_emerg.status_code, 200)
+        self.assertEqual(res_emerg.json()['intent'], 'emergency_protocol')
+

@@ -231,6 +231,19 @@
                                 </div>
                             </div>
 
+                            {% if overstay_info and overstay_info.exceeded_grace %}
+                                <div class="mt-4 p-3.5 rounded-2xl bg-rose-50 border border-rose-300 text-rose-950 flex items-center justify-between">
+                                    <div class="flex items-center gap-2.5">
+                                        <span class="w-8 h-8 rounded-xl bg-rose-500 text-white flex items-center justify-center font-bold text-sm shrink-0">⚠️</span>
+                                        <div>
+                                            <p class="font-bold text-xs">Overstay Violation Detected ({{ overstay_info.overstay_minutes }} mins)</p>
+                                            <p class="text-[11px] text-rose-800 mt-0.5">Vehicle exceeded scheduled exit. Accrued penalty: <strong class="font-mono text-rose-600 font-bold">₹{{ overstay_info.penalty_amount|floatformat:2 }}</strong> ({{ overstay_info.overstay_hours }}h billable at ₹{{ overstay_info.penalty_rate_per_hour }}/hr).</p>
+                                        </div>
+                                    </div>
+                                    <span class="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold text-xs shrink-0">Collect Settlement</span>
+                                </div>
+                            {% endif %}
+
                             <!-- Action Zone -->
                             <div class="pt-5 border-t border-slate-100 space-y-3">
                                 {% if is_staff %}
@@ -630,6 +643,19 @@
                             ${statusBadge}
                         </div>
                     </div>
+
+                    ${(b.overstay_info && b.overstay_info.exceeded_grace) ? `
+                        <div class="mt-4 p-3.5 rounded-2xl bg-rose-50 border border-rose-300 text-rose-950 flex items-center justify-between">
+                            <div class="flex items-center gap-2.5">
+                                <span class="w-8 h-8 rounded-xl bg-rose-500 text-white flex items-center justify-center font-bold text-sm shrink-0">⚠️</span>
+                                <div>
+                                    <p class="font-bold text-xs">Overstay Violation Detected (${b.overstay_info.overstay_minutes} mins)</p>
+                                    <p class="text-[11px] text-rose-800 mt-0.5">Vehicle exceeded scheduled exit. Accrued penalty: <strong class="font-mono text-rose-600 font-bold">₹${Number(b.overstay_info.penalty_amount).toFixed(2)}</strong> (${b.overstay_info.overstay_hours}h billable at ₹${b.overstay_info.penalty_rate_per_hour}/hr).</p>
+                                </div>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold text-xs shrink-0">Collect Settlement</span>
+                        </div>
+                    ` : ''}
 
                     <!-- Action Zone -->
                     <div class="pt-5 border-t border-slate-100 space-y-3">

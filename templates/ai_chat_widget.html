@@ -1,0 +1,296 @@
+<!-- ParkEase Conversational AI Copilot Widget -->
+<div id="parkease-ai-widget" class="fixed bottom-6 right-6 z-50 font-sans no-print">
+    
+    <!-- Floating Launcher Button -->
+    <button id="ai-chat-launcher" 
+            class="group flex items-center gap-2.5 px-4 py-3 bg-gradient-to-r from-forest-950 to-forest-900 hover:from-forest-900 hover:to-forest-850 text-white rounded-full shadow-2xl border-2 border-emerald-500/30 hover:border-emerald-400 transition-all duration-300 hover:scale-105">
+        <div class="relative flex items-center justify-center w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-400">
+            <svg class="w-5 h-5 text-emerald-400 group-hover:rotate-12 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path>
+            </svg>
+            <span class="absolute top-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+            <span class="absolute top-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+        </div>
+        <div class="text-left pr-1">
+            <div class="flex items-center gap-1.5">
+                <span class="font-bold text-xs tracking-tight text-white">ParkEase AI</span>
+                <span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 uppercase">Copilot</span>
+            </div>
+            <span class="text-[10px] text-slate-300 block -mt-0.5">Ask anything or track pass</span>
+        </div>
+    </button>
+
+    <!-- Main Chat Window Modal (Hidden by default) -->
+    <div id="ai-chat-modal" 
+         class="hidden flex flex-col w-[370px] sm:w-[410px] h-[540px] max-h-[82vh] bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden transition-all duration-300">
+        
+        <!-- Chat Header -->
+        <div class="bg-forest-950 p-4 border-b border-forest-900 flex items-center justify-between text-white shrink-0">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 text-lg">
+                    🤖
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h3 class="font-bold text-sm text-white">ParkEase AI Copilot</h3>
+                        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    </div>
+                    <p class="text-[10px] text-slate-300">Conversational Parking Assistant (NLP)</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <button id="ai-reset-btn" title="Clear Conversation" class="p-1.5 text-slate-400 hover:text-white hover:bg-forest-900 rounded-lg transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                </button>
+                <button id="ai-close-btn" class="p-1.5 text-slate-400 hover:text-white hover:bg-forest-900 rounded-lg transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Messages History Stream -->
+        <div id="ai-messages-container" class="flex-1 p-4 overflow-y-auto space-y-3.5 bg-slate-50 text-xs text-slate-800">
+            <!-- Messages rendered dynamically via JS -->
+        </div>
+
+        <!-- Quick Suggestion Chips Carousel -->
+        <div id="ai-suggestions-bar" class="p-2.5 bg-white border-t border-slate-100 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
+            <!-- Suggestion chips injected dynamically -->
+        </div>
+
+        <!-- Chat Input Form -->
+        <form id="ai-chat-form" class="p-3 bg-white border-t border-slate-200 flex items-center gap-2 shrink-0">
+            <input type="text" 
+                   id="ai-user-input" 
+                   autocomplete="off"
+                   placeholder="Ask anything (e.g. EV parking in Noida, track pass)..." 
+                   class="flex-1 px-3.5 py-2.5 bg-slate-100 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition-all">
+            <button type="submit" 
+                    id="ai-send-btn"
+                    class="p-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-xs transition-colors shrink-0">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path>
+                </svg>
+            </button>
+        </form>
+    </div>
+</div>
+
+<script>
+(function() {
+    const launcher = document.getElementById('ai-chat-launcher');
+    const modal = document.getElementById('ai-chat-modal');
+    const closeBtn = document.getElementById('ai-close-btn');
+    const resetBtn = document.getElementById('ai-reset-btn');
+    const messagesContainer = document.getElementById('ai-messages-container');
+    const suggestionsBar = document.getElementById('ai-suggestions-bar');
+    const chatForm = document.getElementById('ai-chat-form');
+    const userInput = document.getElementById('ai-user-input');
+
+    let chatHistory = [];
+    const STORAGE_KEY = 'parkease_ai_chat_v1';
+
+    // Toggle Modal
+    launcher.addEventListener('click', () => {
+        launcher.classList.add('hidden');
+        modal.classList.remove('hidden');
+        userInput.focus();
+        scrollToBottom();
+    });
+
+    closeBtn.addEventListener('click', () => {
+        modal.classList.add('hidden');
+        launcher.classList.remove('hidden');
+    });
+
+    resetBtn.addEventListener('click', () => {
+        sessionStorage.removeItem(STORAGE_KEY);
+        chatHistory = [];
+        messagesContainer.innerHTML = '';
+        sendBotWelcome();
+    });
+
+    // Load or initialize chat
+    const saved = sessionStorage.getItem(STORAGE_KEY);
+    if (saved) {
+        try {
+            chatHistory = JSON.parse(saved);
+            chatHistory.forEach(msg => renderMessageUI(msg.role, msg.text, msg.cards));
+        } catch(e) {
+            sendBotWelcome();
+        }
+    } else {
+        sendBotWelcome();
+    }
+
+    function sendBotWelcome() {
+        fetch("{% url 'ai_copilot_api' %}?message=")
+            .then(res => res.json())
+            .then(data => {
+                appendMessage('assistant', data.reply, data.cards);
+                renderSuggestions(data.suggestions);
+            })
+            .catch(() => {
+                appendMessage('assistant', "Hello! How can I help you find parking or track your digital pass today?");
+                renderSuggestions(["⚡ Find EV Parking", "🔍 Track My Booking", "💰 View Tariffs"]);
+            });
+    }
+
+    chatForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const text = userInput.value.trim();
+        if (!text) return;
+
+        appendMessage('user', text);
+        userInput.value = '';
+        showTypingIndicator();
+
+        fetch("{% url 'ai_copilot_api' %}", {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCookie('csrftoken') || ''
+            },
+            body: JSON.stringify({ message: text })
+        })
+        .then(res => res.json())
+        .then(data => {
+            removeTypingIndicator();
+            appendMessage('assistant', data.reply, data.cards);
+            renderSuggestions(data.suggestions);
+        })
+        .catch(err => {
+            removeTypingIndicator();
+            appendMessage('assistant', "Sorry, I encountered an issue processing your request. Please try again.");
+            renderSuggestions(["Browse Facilities", "Track Booking"]);
+        });
+    });
+
+    function appendMessage(role, text, cards) {
+        chatHistory.push({ role, text, cards: cards || [] });
+        sessionStorage.setItem(STORAGE_KEY, JSON.stringify(chatHistory));
+        renderMessageUI(role, text, cards);
+    }
+
+    function renderMessageUI(role, text, cards) {
+        const msgDiv = document.createElement('div');
+        msgDiv.className = role === 'user' ? 'flex justify-end' : 'flex justify-start items-start gap-2';
+
+        if (role === 'user') {
+            msgDiv.innerHTML = `
+                <div class="max-w-[85%] px-3.5 py-2.5 rounded-2xl rounded-tr-none bg-emerald-600 text-white font-medium shadow-xs">
+                    ${escapeHtml(text)}
+                </div>
+            `;
+        } else {
+            let cardsHtml = '';
+            if (cards && cards.length > 0) {
+                cardsHtml = '<div class="mt-2.5 space-y-2">';
+                cards.forEach(card => {
+                    cardsHtml += `
+                        <div class="p-2.5 rounded-xl bg-white border border-slate-200 shadow-xs flex items-center justify-between gap-2 hover:border-emerald-400 transition-colors">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="font-bold text-slate-900 truncate">${escapeHtml(card.title)}</span>
+                                    ${card.badge ? `<span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">${escapeHtml(card.badge)}</span>` : ''}
+                                </div>
+                                <p class="text-[10px] text-slate-500 truncate mt-0.5">${escapeHtml(card.subtitle)}</p>
+                            </div>
+                            <a href="${card.link}" class="shrink-0 px-2.5 py-1 rounded-lg bg-forest-950 hover:bg-forest-900 text-white text-[10px] font-semibold transition-colors">
+                                ${card.link_text || 'View'}
+                            </a>
+                        </div>
+                    `;
+                });
+                cardsHtml += '</div>';
+            }
+
+            msgDiv.innerHTML = `
+                <div class="w-6 h-6 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0 text-xs">
+                    🤖
+                </div>
+                <div class="max-w-[85%] px-3.5 py-2.5 rounded-2xl rounded-tl-none bg-white border border-slate-200/90 text-slate-800 shadow-xs leading-relaxed">
+                    <div>${formatMarkdown(text)}</div>
+                    ${cardsHtml}
+                </div>
+            `;
+        }
+
+        messagesContainer.appendChild(msgDiv);
+        scrollToBottom();
+    }
+
+    function renderSuggestions(suggestions) {
+        suggestionsBar.innerHTML = '';
+        if (!suggestions || suggestions.length === 0) {
+            suggestionsBar.classList.add('hidden');
+            return;
+        }
+        suggestionsBar.classList.remove('hidden');
+        suggestions.forEach(s => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'px-2.5 py-1 rounded-full bg-slate-100 hover:bg-emerald-50 hover:text-emerald-800 text-slate-600 border border-slate-200 text-[10px] font-semibold whitespace-nowrap transition-colors';
+            btn.textContent = s;
+            btn.addEventListener('click', () => {
+                userInput.value = s;
+                chatForm.dispatchEvent(new Event('submit'));
+            });
+            suggestionsBar.appendChild(btn);
+        });
+    }
+
+    function showTypingIndicator() {
+        const ind = document.createElement('div');
+        ind.id = 'ai-typing-ind';
+        ind.className = 'flex justify-start items-center gap-2';
+        ind.innerHTML = `
+            <div class="w-6 h-6 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0 text-xs">🤖</div>
+            <div class="px-3 py-2 rounded-2xl bg-white border border-slate-200 text-slate-400 flex items-center gap-1 shadow-xs">
+                <span class="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce"></span>
+                <span class="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce" style="animation-delay: 0.15s"></span>
+                <span class="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce" style="animation-delay: 0.3s"></span>
+            </div>
+        `;
+        messagesContainer.appendChild(ind);
+        scrollToBottom();
+    }
+
+    function removeTypingIndicator() {
+        const ind = document.getElementById('ai-typing-ind');
+        if (ind) ind.remove();
+    }
+
+    function scrollToBottom() {
+        messagesContainer.scrollTop = messagesContainer.scrollHeight;
+    }
+
+    function formatMarkdown(str) {
+        if (!str) return '';
+        return str
+            .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+            .replace(/\*(.*?)\*/g, '<em>$1</em>')
+            .replace(/`([^`]+)`/g, '<code class="px-1 py-0.5 rounded bg-slate-100 text-slate-800 font-mono text-[11px]">$1</code>')
+            .replace(/\n/g, '<br>');
+    }
+
+    function escapeHtml(str) {
+        return (str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+})();
+</script>
