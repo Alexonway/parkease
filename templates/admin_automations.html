@@ -1,17 +1,17 @@
-{% extends 'base.html' %}
+{% extends 'admin_base.html' %}
 
 {% block title %}Smart Automations & Operations Engine — {{ BRAND_NAME }}{% endblock %}
 
 {% block content %}
-<div class="bg-forest-950 text-white py-10 border-b border-forest-900">
+<div class="bg-navy-900 text-white py-8 border-b border-navy-800">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-                <div class="inline-flex items-center space-x-2 px-2.5 py-1 rounded bg-forest-900 border border-forest-800 text-emerald-400 text-xs font-semibold">
+                <div class="inline-flex items-center space-x-2 px-2.5 py-1 rounded bg-navy-800 border border-navy-700 text-emerald-400 text-xs font-semibold">
                     <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
                     <span>AUTONOMOUS OPERATIONS ENGINE</span>
                 </div>
-                <h1 class="font-classic text-3xl font-bold mt-2">Smart Operations & Automations Console</h1>
+                <h1 class="font-classic text-2xl sm:text-3xl font-bold mt-2">Smart Operations & Automations Console</h1>
                 <p class="text-xs text-slate-300 mt-1">Background routines: No-show auto releases, real-time overstay penalty auditing, and bay self-healing.</p>
             </div>
             
@@ -20,37 +20,37 @@
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
                     <span>Execute Automations Cycle</span>
                 </button>
-                <a href="{% url 'admin_dashboard' %}" class="px-3.5 py-2.5 rounded-xl bg-forest-900 hover:bg-forest-800 text-slate-300 hover:text-white text-xs font-semibold border border-forest-800 transition-colors flex items-center gap-1.5 shadow-sm">
-                    Back to Admin
+                <a href="{% url 'admin_dashboard' %}" class="px-3.5 py-2.5 rounded-xl bg-navy-800 hover:bg-navy-700 text-slate-300 hover:text-white text-xs font-semibold border border-navy-700 transition-colors flex items-center gap-1.5">
+                    &larr; Back to Dashboard
                 </a>
             </div>
         </div>
     </div>
 </div>
 
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10">
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
     
     <!-- KPI Summary Grid -->
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-6">
-        <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-classic">
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-admin-card">
             <span class="text-xs font-bold uppercase tracking-wider text-rose-500">Overstay Incidents</span>
             <p class="font-classic text-3xl font-bold text-rose-600 mt-2">{{ overstay_list|length }}</p>
             <p class="text-[11px] text-slate-500 mt-1">Vehicles exceeding time window</p>
         </div>
 
-        <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-classic">
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-admin-card">
             <span class="text-xs font-bold uppercase tracking-wider text-amber-500">No-Show Candidates</span>
             <p class="font-classic text-3xl font-bold text-amber-600 mt-2">{{ no_show_candidates.count }}</p>
             <p class="text-[11px] text-slate-500 mt-1">Missed 20-min arrival grace</p>
         </div>
 
-        <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-classic">
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-admin-card">
             <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Total Bays Monitored</span>
-            <p class="font-classic text-3xl font-bold text-forest-950 mt-2">{{ total_slots }}</p>
+            <p class="font-classic text-3xl font-bold text-navy-900 mt-2">{{ total_slots }}</p>
             <p class="text-[11px] text-emerald-600 mt-1 font-semibold">{{ available_slots }} Available • {{ occupied_slots }} Occupied</p>
         </div>
 
-        <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-classic">
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-admin-card">
             <span class="text-xs font-bold uppercase tracking-wider text-emerald-500">System Self-Healing</span>
             <p class="font-classic text-3xl font-bold text-emerald-600 mt-2">100%</p>
             <p class="text-[11px] text-slate-500 mt-1">Automatic sync & lock integrity</p>
@@ -73,11 +73,11 @@
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
         
         <!-- Table 1: Overstay Detection & Penalty Settlement -->
-        <div class="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-classic space-y-4">
+        <div class="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-admin-card space-y-4">
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div class="flex items-center gap-2">
                     <span class="w-3 h-3 rounded-full bg-rose-500"></span>
-                    <h2 class="font-classic text-xl font-bold text-forest-950">Active Overstay Vehicles</h2>
+                    <h2 class="font-classic text-xl font-bold text-navy-900">Active Overstay Vehicles</h2>
                 </div>
                 <span class="text-xs font-bold text-rose-600 bg-rose-50 px-2.5 py-1 rounded-full border border-rose-200">
                     {{ overstay_list|length }} flagged
@@ -105,7 +105,7 @@
                                         <p class="text-[10px] text-slate-400">{{ item.booking.reference_code }}</p>
                                     </td>
                                     <td class="py-2.5">
-                                        <span class="px-2 py-0.5 rounded bg-slate-100 text-forest-950 font-bold">{{ item.booking.slot.slot_number }}</span>
+                                        <span class="px-2 py-0.5 rounded bg-slate-100 text-navy-900 font-bold">{{ item.booking.slot.slot_number }}</span>
                                         <p class="text-[10px] text-slate-400">{{ item.booking.facility.name }}</p>
                                     </td>
                                     <td class="py-2.5 text-slate-600">{{ item.booking.end_time|date:"h:i A" }}</td>
@@ -131,11 +131,11 @@
         </div>
 
         <!-- Table 2: No-Show Candidate & Auto-Release Queue -->
-        <div class="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-classic space-y-4">
+        <div class="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-admin-card space-y-4">
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div class="flex items-center gap-2">
                     <span class="w-3 h-3 rounded-full bg-amber-500"></span>
-                    <h2 class="font-classic text-xl font-bold text-forest-950">No-Show Release Queue</h2>
+                    <h2 class="font-classic text-xl font-bold text-navy-900">No-Show Release Queue</h2>
                 </div>
                 <span class="text-xs font-bold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200">
                     {{ no_show_candidates.count }} pending
@@ -162,7 +162,7 @@
                                         <p class="text-[10px] text-slate-500">{{ booking.vehicle_plate }}</p>
                                     </td>
                                     <td class="py-2.5">
-                                        <span class="font-bold text-forest-950">{{ booking.slot.slot_number }}</span>
+                                        <span class="font-bold text-navy-900">{{ booking.slot.slot_number }}</span>
                                         <p class="text-[10px] text-slate-400">{{ booking.facility.name }}</p>
                                     </td>
                                     <td class="py-2.5 text-amber-700 font-semibold">{{ booking.start_time|date:"h:i A" }}</td>
@@ -187,16 +187,16 @@
     </div>
 
     <!-- Live Execution Logs Console -->
-    <div class="bg-slate-950 rounded-3xl p-6 border border-slate-800 shadow-classic space-y-3">
-        <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+    <div class="bg-navy-950 rounded-3xl p-6 border border-navy-800 shadow-admin-card space-y-3 text-white">
+        <div class="flex items-center justify-between pb-3 border-b border-navy-800">
             <div class="flex items-center gap-2">
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
                 <span class="text-xs font-mono uppercase tracking-widest text-emerald-400 font-bold">AUTOMATION AUDIT STREAM</span>
             </div>
-            <span class="text-[11px] text-slate-500 font-mono">Real-Time Event Dispatch</span>
+            <span class="text-[11px] text-slate-400 font-mono">Real-Time Event Dispatch</span>
         </div>
         <div id="logs-container" class="font-mono text-xs text-slate-300 space-y-1.5 max-h-48 overflow-y-auto">
-            <p class="text-slate-500">[{% now "h:i:s A" %}] Smart Operations daemon listening. Ready to execute background routines.</p>
+            <p class="text-slate-400">[{% now "h:i:s A" %}] Smart Operations daemon listening. Ready to execute background routines.</p>
         </div>
     </div>
 

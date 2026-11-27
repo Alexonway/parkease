@@ -15,6 +15,16 @@
             <p class="text-xs text-slate-500">Sign in to view your parking passes, manage vehicles, and earn loyalty points.</p>
         </div>
 
+        <!-- Role Switcher Tabs -->
+        <div class="flex rounded-2xl bg-slate-100 p-1 text-xs font-semibold border border-slate-200">
+            <span class="flex-1 py-2 text-center rounded-xl bg-white text-forest-950 font-bold shadow-xs">
+                🚗 Driver Portal
+            </span>
+            <a href="{% url 'admin_login' %}" class="flex-1 py-2 text-center text-slate-600 hover:text-forest-950 transition-colors flex items-center justify-center gap-1 font-medium">
+                🛡️ Admin & Staff Login &rarr;
+            </a>
+        </div>
+
         <!-- Quick 1-Click Driver Demo Button -->
         <div class="p-4 rounded-2xl bg-forest-50 border border-forest-200 text-xs space-y-2">
             <span class="text-forest-900 font-bold block text-center uppercase tracking-wider text-[11px]">Instant Driver Login</span>
