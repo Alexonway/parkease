@@ -1,4 +1,4 @@
-<!-- ParkEase Conversational AI Copilot Widget with Voice Commands & Voice Output -->
+<!-- ParkEase Conversational AI Copilot Widget with 4 Voice Personas & Voice Commands -->
 <div id="parkease-ai-widget" class="fixed bottom-6 right-6 z-50 font-sans no-print">
     
     <!-- Floating Launcher Button -->
@@ -16,13 +16,13 @@
                 <span class="font-bold text-xs tracking-tight text-white">ParkEase AI</span>
                 <span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 uppercase">Voice & Chat</span>
             </div>
-            <span class="text-[10px] text-slate-300 block -mt-0.5">Voice command & Audio replies</span>
+            <span class="text-[10px] text-slate-300 block -mt-0.5">Voice command & 4 Audio Personas</span>
         </div>
     </button>
 
     <!-- Main Chat Window Modal (Hidden by default) -->
     <div id="ai-chat-modal" 
-         class="hidden flex flex-col w-[370px] sm:w-[420px] h-[560px] max-h-[85vh] bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden transition-all duration-300">
+         class="hidden flex flex-col w-[370px] sm:w-[425px] h-[580px] max-h-[88vh] bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden transition-all duration-300">
         
         <!-- Chat Header -->
         <div class="bg-forest-950 p-3.5 sm:p-4 border-b border-forest-900 flex items-center justify-between text-white shrink-0">
@@ -35,7 +35,7 @@
                         <h3 class="font-bold text-sm text-white">ParkEase AI Copilot</h3>
                         <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
                     </div>
-                    <p class="text-[10px] text-slate-300">Voice Commands & Speech Enabled</p>
+                    <p class="text-[10px] text-slate-300">Voice Commands & 4 Accents Enabled</p>
                 </div>
             </div>
 
@@ -61,8 +61,27 @@
             </div>
         </div>
 
+        <!-- 4-Voice Persona Selector Toolbar -->
+        <div class="px-3.5 py-2 bg-slate-900 border-b border-forest-900 flex items-center justify-between text-[11px] text-slate-300 shrink-0">
+            <div class="flex items-center gap-1.5 min-w-0 flex-1 mr-2">
+                <span class="text-emerald-400 font-bold shrink-0">🗣️ Voice:</span>
+                <select id="ai-voice-persona-select" class="bg-forest-950 text-white border border-forest-800 rounded-lg px-2 py-1 text-[11px] font-medium focus:outline-none focus:border-emerald-400 w-full truncate cursor-pointer">
+                    <option value="in_female">🇮🇳 Priya (Indian / Hindi — Female)</option>
+                    <option value="in_male">🇮🇳 Rohan (Indian / Hindi — Male)</option>
+                    <option value="uk_female">🇬🇧 Emma (UK English — Female)</option>
+                    <option value="uk_male">🇬🇧 George (UK English — Male)</option>
+                </select>
+            </div>
+            <button type="button" 
+                    id="ai-test-voice-btn" 
+                    class="px-2 py-1 bg-emerald-600/30 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 rounded-lg text-[10px] font-bold flex items-center gap-1 transition-all shrink-0" 
+                    title="Preview this voice">
+                <span>▶</span><span>Test</span>
+            </button>
+        </div>
+
         <!-- Voice Status Banner (Displayed while recording speech) -->
-        <div id="ai-voice-status-banner" class="hidden px-3 py-1.5 bg-rose-50 border-b border-rose-200 text-rose-800 text-[11px] font-medium flex items-center justify-between">
+        <div id="ai-voice-status-banner" class="hidden px-3 py-1.5 bg-rose-50 border-b border-rose-200 text-rose-800 text-[11px] font-medium flex items-center justify-between shrink-0">
             <div class="flex items-center gap-2">
                 <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
                 <span>🎙️ <strong>Listening...</strong> Speak your parking query</span>
@@ -119,8 +138,9 @@
     const voiceToggleBtn = document.getElementById('ai-voice-toggle-btn');
     const voiceToggleLabel = document.getElementById('voice-toggle-label');
     const voiceToggleIcon = document.getElementById('voice-toggle-icon');
+    const personaSelect = document.getElementById('ai-voice-persona-select');
+    const testVoiceBtn = document.getElementById('ai-test-voice-btn');
     const micBtn = document.getElementById('ai-mic-btn');
-    const micIcon = document.getElementById('mic-icon');
     const voiceStatusBanner = document.getElementById('ai-voice-status-banner');
     const voiceCancelBtn = document.getElementById('ai-voice-cancel-btn');
     const messagesContainer = document.getElementById('ai-messages-container');
@@ -131,9 +151,77 @@
     let chatHistory = [];
     const STORAGE_KEY = 'parkease_ai_chat_v1';
     const VOICE_OUTPUT_KEY = 'parkease_ai_voice_output_enabled';
+    const PERSONA_KEY = 'parkease_ai_voice_persona_selected';
 
     let autoVoiceEnabled = localStorage.getItem(VOICE_OUTPUT_KEY) === 'true';
     updateVoiceToggleUI();
+
+    // 4 Distinct Voice Personas
+    const VOICE_PERSONAS = {
+        'in_female': {
+            id: 'in_female',
+            displayName: 'Priya (Indian / Hindi — Female)',
+            langPrefixes: ['en-IN', 'hi-IN', 'hi', 'en_IN'],
+            genderKeywords: ['female', 'woman', 'zira', 'heera', 'neerja', 'priya', 'swara', 'kavita', 'aditi', 'kalpana'],
+            pitch: 1.15,
+            rate: 1.0,
+            recognitionLang: 'en-IN',
+            testPhrase: "Namaste! I am Priya, your Indian female voice assistant for ParkEase. How may I help you find parking today?"
+        },
+        'in_male': {
+            id: 'in_male',
+            displayName: 'Rohan (Indian / Hindi — Male)',
+            langPrefixes: ['en-IN', 'hi-IN', 'hi', 'en_IN'],
+            genderKeywords: ['male', 'man', 'ravi', 'rohan', 'madhav', 'amit', 'rahul', 'prabhat', 'hemant'],
+            pitch: 0.82,
+            rate: 0.98,
+            recognitionLang: 'en-IN',
+            testPhrase: "Namaste! I am Rohan, your Indian male voice assistant for ParkEase. All parking slots and tariffs are verified."
+        },
+        'uk_female': {
+            id: 'uk_female',
+            displayName: 'Emma (UK English — Female)',
+            langPrefixes: ['en-GB', 'en_GB', 'en-UK'],
+            genderKeywords: ['female', 'woman', 'hazel', 'susan', 'emma', 'libby', 'sonia', 'victoria', 'serena'],
+            pitch: 1.10,
+            rate: 1.02,
+            recognitionLang: 'en-GB',
+            testPhrase: "Hello there! I am Emma, your British female voice assistant for ParkEase. Splendid to assist your parking journey."
+        },
+        'uk_male': {
+            id: 'uk_male',
+            displayName: 'George (UK English — Male)',
+            langPrefixes: ['en-GB', 'en_GB', 'en-UK'],
+            genderKeywords: ['male', 'man', 'george', 'oliver', 'ryan', 'daniel', 'arthur'],
+            pitch: 0.85,
+            rate: 0.96,
+            recognitionLang: 'en-GB',
+            testPhrase: "Good day! I am George, your British male voice assistant for ParkEase. Ready to guide you to your reserved bay."
+        }
+    };
+
+    // Restore selected persona from storage
+    const savedPersona = localStorage.getItem(PERSONA_KEY);
+    if (savedPersona && VOICE_PERSONAS[savedPersona]) {
+        personaSelect.value = savedPersona;
+    }
+
+    personaSelect.addEventListener('change', function() {
+        localStorage.setItem(PERSONA_KEY, personaSelect.value);
+        if (recognition) {
+            const persona = VOICE_PERSONAS[personaSelect.value];
+            if (persona) recognition.lang = persona.recognitionLang;
+        }
+    });
+
+    // Test Voice Persona button
+    testVoiceBtn.addEventListener('click', function() {
+        const personaKey = personaSelect.value || 'in_female';
+        const persona = VOICE_PERSONAS[personaKey];
+        if (persona) {
+            speakText(persona.testPhrase, testVoiceBtn);
+        }
+    });
 
     // Active Speech Synthesis instance
     let currentUtterance = null;
@@ -147,7 +235,8 @@
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (SpeechRecognition) {
         recognition = new SpeechRecognition();
-        recognition.lang = 'en-IN'; // Optimized for Indian English
+        const initialPersona = VOICE_PERSONAS[personaSelect.value] || VOICE_PERSONAS['in_female'];
+        recognition.lang = initialPersona.recognitionLang;
         recognition.continuous = false;
         recognition.interimResults = true;
 
@@ -194,6 +283,8 @@
             // Stop any ongoing speech output first
             stopSpeaking();
             try {
+                const persona = VOICE_PERSONAS[personaSelect.value] || VOICE_PERSONAS['in_female'];
+                recognition.lang = persona.recognitionLang;
                 recognition.start();
             } catch(e) {
                 console.warn("Recognition already active", e);
@@ -250,10 +341,50 @@
             .replace(/\*(.*?)\*/g, '$1')
             .replace(/•/g, ',')
             .replace(/₹/g, 'Rupees ')
-            .replace(/[👋🚗🎫⚡📍💰🔄🚑📱🤖✕✓★]/g, '')
+            .replace(/[👋🚗🎫⚡📍💰🔄🚑📱🤖✕✓★▶⏹️]/g, '')
             .replace(/https?:\/\/\S+/g, '')
             .replace(/\n+/g, '. ')
             .trim();
+    }
+
+    // Smart Voice Selector matching the 4 personas against browser synthesized voices
+    function getBestVoiceForPersona(personaKey) {
+        const config = VOICE_PERSONAS[personaKey] || VOICE_PERSONAS['in_female'];
+        const voices = window.speechSynthesis.getVoices();
+        if (!voices || voices.length === 0) return null;
+
+        const normalizedLangs = config.langPrefixes.map(l => l.toLowerCase().replace('_', '-'));
+
+        // 1. Precise Match: Language prefix AND specific gender keyword in voice name
+        for (const targetLang of normalizedLangs) {
+            for (const kw of config.genderKeywords) {
+                const match = voices.find(v => {
+                    const vLang = v.lang.toLowerCase().replace('_', '-');
+                    const vName = v.name.toLowerCase();
+                    return vLang.startsWith(targetLang) && vName.includes(kw);
+                });
+                if (match) return match;
+            }
+        }
+
+        // 2. Language Match with same locale
+        for (const targetLang of normalizedLangs) {
+            const match = voices.find(v => v.lang.toLowerCase().replace('_', '-').startsWith(targetLang));
+            if (match) return match;
+        }
+
+        // 3. Fallback: Gender keyword matched in any English voice
+        for (const kw of config.genderKeywords) {
+            const match = voices.find(v => {
+                const vLang = v.lang.toLowerCase();
+                const vName = v.name.toLowerCase();
+                return vLang.startsWith('en') && vName.includes(kw);
+            });
+            if (match) return match;
+        }
+
+        // 4. Default general English voice
+        return voices.find(v => v.lang.toLowerCase().startsWith('en')) || voices[0];
     }
 
     // Speech Output Controller
@@ -265,18 +396,17 @@
         const clean = cleanTextForSpeech(text);
         if (!clean) return;
 
-        currentUtterance = new SpeechSynthesisUtterance(clean);
-        currentUtterance.rate = 1.0;
-        currentUtterance.pitch = 1.0;
+        const personaKey = personaSelect.value || 'in_female';
+        const persona = VOICE_PERSONAS[personaKey] || VOICE_PERSONAS['in_female'];
 
-        // Pick best available English voice
-        const voices = window.speechSynthesis.getVoices();
-        const preferredVoice = voices.find(v => v.lang.includes('en-IN')) || 
-                               voices.find(v => v.lang.includes('en-GB')) || 
-                               voices.find(v => v.lang.includes('en-US')) || 
-                               voices[0];
-        if (preferredVoice) {
-            currentUtterance.voice = preferredVoice;
+        currentUtterance = new SpeechSynthesisUtterance(clean);
+        currentUtterance.pitch = persona.pitch;
+        currentUtterance.rate = persona.rate;
+
+        const matchedVoice = getBestVoiceForPersona(personaKey);
+        if (matchedVoice) {
+            currentUtterance.voice = matchedVoice;
+            currentUtterance.lang = matchedVoice.lang;
         }
 
         if (btnElement) {
@@ -305,7 +435,11 @@
 
     function resetCurrentSpeakingBtn() {
         if (currentlySpeakingBtn) {
-            currentlySpeakingBtn.innerHTML = `<span>🔊</span><span>Listen</span>`;
+            if (currentlySpeakingBtn === testVoiceBtn) {
+                currentlySpeakingBtn.innerHTML = `<span>▶</span><span>Test</span>`;
+            } else {
+                currentlySpeakingBtn.innerHTML = `<span>🔊</span><span>Listen</span>`;
+            }
             currentlySpeakingBtn.classList.remove('bg-emerald-100', 'text-emerald-800', 'font-bold');
             currentlySpeakingBtn = null;
         }
