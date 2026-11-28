@@ -59,6 +59,42 @@
 
             <!-- Interactive Slot & Floor Selector Widget -->
             <div class="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-classic">
+                {% if facility.is_emergency_priority_hub %}
+                    <!-- Binary Min-Heap Priority Dispatch Banner -->
+                    <div class="mb-6 p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-emerald-950 via-forest-950 to-slate-900 border-2 border-emerald-500/40 text-white shadow-classic space-y-2">
+                        <div class="flex items-center justify-between flex-wrap gap-2">
+                            <div class="flex items-center gap-2">
+                                <span class="px-2.5 py-0.5 rounded font-mono font-bold text-xs bg-emerald-500 text-forest-950">
+                                    Binary Min-Heap
+                                </span>
+                                <span class="text-xs font-mono font-bold text-emerald-300">
+                                    Time: O(log n) — Emergency Priority Dispatch
+                                </span>
+                            </div>
+                            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                                Peak Inspection: O(1)
+                            </span>
+                        </div>
+                        <p class="text-xs text-slate-300">
+                            Incoming booking requests are pushed into a Min-Heap keyed on urgency (P1: Ambulance, P2: Urgent Transit, P3: Pre-booked, P4: Walk-in). Peak inspection is O(1) and the most urgent vehicle is popped in O(log n).
+                        </p>
+                        <div class="flex flex-wrap gap-3 pt-1 text-[11px] font-medium text-emerald-300 border-t border-forest-800/80">
+                            {% if facility.is_hospital %}
+                                <span class="flex items-center gap-1 text-emerald-300">
+                                    🏥 <strong>Hospital Subsidy:</strong> Discounted price for emergency cars & ambulances. 6-Hour paperwork grace window.
+                                </span>
+                            {% elif facility.is_airport %}
+                                <span class="flex items-center gap-1 text-amber-300">
+                                    ✈️ <strong>Airport Urgent Transit:</strong> Express priority tariff (+50% surge). Flight ticket required at booking.
+                                </span>
+                            {% endif %}
+                            <span class="flex items-center gap-1 text-rose-300">
+                                🚨 Minimum 5 Dedicated Bays strictly reserved for Emergency Dispatch.
+                            </span>
+                        </div>
+                    </div>
+                {% endif %}
+
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-6 border-b border-slate-100 gap-4">
                     <div>
                         <span class="text-xs font-bold uppercase tracking-wider text-emerald-600">Step 1 — Slot Selection</span>
@@ -100,6 +136,12 @@
                         <span class="text-sky-700 font-bold">♿</span>
                         <span>Accessible Bay</span>
                     </div>
+                    {% if facility.is_emergency_priority_hub %}
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-3.5 h-3.5 rounded bg-rose-600 border border-rose-400 inline-block"></span>
+                            <span class="text-rose-700 font-bold">🚨 Emergency Dispatch Bay (P1/P2)</span>
+                        </div>
+                    {% endif %}
                 </div>
 
                 <!-- Slots Grid Visual Representation -->
@@ -111,31 +153,55 @@
                     <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3.5">
                         {% for slot in slots %}
                             {% if slot.status == 'available' %}
-                                <button type="button" 
-                                        onclick="selectSlot('{{ slot.id }}', '{{ slot.slot_number }}', '{{ slot.get_vehicle_type_display }}', '{{ slot.price_multiplier }}', {{ slot.has_ev_charger|yesno:'true,false' }})"
-                                        id="slot-btn-{{ slot.id }}"
-                                        class="slot-btn relative h-28 rounded-xl border-2 border-emerald-500/70 bg-emerald-950/40 hover:bg-emerald-800/40 text-emerald-200 transition-all flex flex-col items-center justify-between p-2.5 group cursor-pointer focus:outline-none">
-                                    
-                                    <div class="w-full flex items-center justify-between text-[11px] font-mono">
-                                        <span class="font-bold text-white">{{ slot.slot_number }}</span>
-                                        {% if slot.has_ev_charger %}
-                                            <span class="text-emerald-400 text-xs" title="EV Supercharger">⚡</span>
-                                        {% elif slot.is_handicap %}
-                                            <span class="text-sky-400 text-xs" title="Handicap Accessible">♿</span>
-                                        {% endif %}
-                                    </div>
+                                {% if slot.is_emergency_reserved %}
+                                    <!-- Emergency Reserved Slot Button -->
+                                    <button type="button" 
+                                            onclick="selectSlot('{{ slot.id }}', '{{ slot.slot_number }}', '{{ slot.get_vehicle_type_display }}', '{{ slot.price_multiplier }}', {{ slot.has_ev_charger|yesno:'true,false' }}, true)"
+                                            id="slot-btn-{{ slot.id }}"
+                                            class="slot-btn relative h-28 rounded-xl border-2 border-rose-500 bg-rose-950/60 hover:bg-rose-900/60 text-rose-200 transition-all flex flex-col items-center justify-between p-2.5 group cursor-pointer focus:outline-none ring-1 ring-rose-500/40">
+                                        
+                                        <div class="w-full flex items-center justify-between text-[11px] font-mono">
+                                            <span class="font-bold text-white">{{ slot.slot_number }}</span>
+                                            <span class="text-xs animate-pulse" title="Emergency Reserved">🚨</span>
+                                        </div>
 
-                                    <!-- Car Outline / Bay Icon -->
-                                    <div class="my-auto text-emerald-400 group-hover:scale-110 transition-transform">
-                                        <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 17a2 2 0 100 4 2 2 0 000-4zm8 0a2 2 0 100 4 2 2 0 000-4zM5 11l2-5h10l2 5M3 11h18v6H3z"></path>
-                                        </svg>
-                                    </div>
+                                        <div class="my-auto text-rose-400 group-hover:scale-110 transition-transform">
+                                            <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path>
+                                            </svg>
+                                        </div>
 
-                                    <div class="text-[10px] font-semibold text-emerald-300">
-                                        Available
-                                    </div>
-                                </button>
+                                        <div class="text-[9px] font-bold uppercase tracking-wider text-rose-200 bg-rose-900/90 px-1.5 py-0.5 rounded">
+                                            EMERGENCY
+                                        </div>
+                                    </button>
+                                {% else %}
+                                    <button type="button" 
+                                            onclick="selectSlot('{{ slot.id }}', '{{ slot.slot_number }}', '{{ slot.get_vehicle_type_display }}', '{{ slot.price_multiplier }}', {{ slot.has_ev_charger|yesno:'true,false' }}, false)"
+                                            id="slot-btn-{{ slot.id }}"
+                                            class="slot-btn relative h-28 rounded-xl border-2 border-emerald-500/70 bg-emerald-950/40 hover:bg-emerald-800/40 text-emerald-200 transition-all flex flex-col items-center justify-between p-2.5 group cursor-pointer focus:outline-none">
+                                        
+                                        <div class="w-full flex items-center justify-between text-[11px] font-mono">
+                                            <span class="font-bold text-white">{{ slot.slot_number }}</span>
+                                            {% if slot.has_ev_charger %}
+                                                <span class="text-emerald-400 text-xs" title="EV Supercharger">⚡</span>
+                                            {% elif slot.is_handicap %}
+                                                <span class="text-sky-400 text-xs" title="Handicap Accessible">♿</span>
+                                            {% endif %}
+                                        </div>
+
+                                        <!-- Car Outline / Bay Icon -->
+                                        <div class="my-auto text-emerald-400 group-hover:scale-110 transition-transform">
+                                            <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 17a2 2 0 100 4 2 2 0 000-4zm8 0a2 2 0 100 4 2 2 0 000-4zM5 11l2-5h10l2 5M3 11h18v6H3z"></path>
+                                            </svg>
+                                        </div>
+
+                                        <div class="text-[10px] font-semibold text-emerald-300">
+                                            Available
+                                        </div>
+                                    </button>
+                                {% endif %}
                             {% else %}
                                 <div class="relative h-28 rounded-xl border border-slate-700 bg-slate-800/70 text-slate-500 flex flex-col items-center justify-between p-2.5 cursor-not-allowed opacity-75">
                                     <div class="w-full flex items-center justify-between text-[11px] font-mono text-slate-400">
@@ -269,6 +335,7 @@
                 <form action="{% url 'booking_checkout' %}" method="GET" class="mt-6 space-y-4">
                     <input type="hidden" name="facility" value="{{ facility.slug }}">
                     <input type="hidden" name="slot_id" id="selectedSlotInput" value="">
+                    <input type="hidden" name="is_emergency" id="isEmergencyInput" value="0">
 
                     <!-- Selected Bay Highlight Box -->
                     <div id="selectionAlert" class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center space-x-2">
@@ -329,37 +396,49 @@
 <script>
     let activeSelectedSlotId = null;
 
-    function selectSlot(slotId, slotNumber, vehicleType, multiplier, hasEv) {
+    function selectSlot(slotId, slotNumber, vehicleType, multiplier, hasEv, isEmergency = false) {
         // Clear previous selection
         if (activeSelectedSlotId) {
             const prev = document.getElementById(`slot-btn-${activeSelectedSlotId}`);
             if (prev) {
-                prev.classList.remove('bg-forest-900', 'border-emerald-400', 'ring-4', 'ring-emerald-400/30');
-                prev.classList.add('bg-emerald-950/40', 'border-emerald-500/70');
+                prev.classList.remove('bg-forest-900', 'border-emerald-400', 'ring-4', 'ring-emerald-400/30', 'ring-rose-400/50');
             }
         }
 
         activeSelectedSlotId = slotId;
         const currentBtn = document.getElementById(`slot-btn-${slotId}`);
         if (currentBtn) {
-            currentBtn.classList.remove('bg-emerald-950/40', 'border-emerald-500/70');
-            currentBtn.classList.add('bg-forest-900', 'border-emerald-400', 'ring-4', 'ring-emerald-400/30');
+            currentBtn.classList.add('ring-4', isEmergency ? 'ring-rose-400/50' : 'ring-emerald-400/30');
         }
 
         // Update Hidden input and box
         document.getElementById('selectedSlotInput').value = slotId;
+        document.getElementById('isEmergencyInput').value = isEmergency ? '1' : '0';
         
         const alertBox = document.getElementById('selectionAlert');
-        alertBox.className = 'p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center space-x-2';
-        alertBox.innerHTML = `
-            <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
-            <span>Selected Bay: <strong>${slotNumber}</strong> (${vehicleType}${hasEv ? ' • EV Ready' : ''})</span>
-        `;
+        if (isEmergency) {
+            alertBox.className = 'p-3.5 rounded-2xl bg-rose-50 border border-rose-300 text-xs text-rose-950 flex items-center space-x-2';
+            alertBox.innerHTML = `
+                <span class="text-base shrink-0">🚨</span>
+                <div>
+                    <strong>Bay ${slotNumber} (Emergency Priority Bay)</strong>
+                    <span class="block text-[11px] text-rose-700">Reserved for ambulances & emergency cars under Binary Min-Heap Priority Queue [O(log n)].</span>
+                </div>
+            `;
+        } else {
+            alertBox.className = 'p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center space-x-2';
+            alertBox.innerHTML = `
+                <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                <span>Selected Bay: <strong>${slotNumber}</strong> (${vehicleType}${hasEv ? ' • EV Ready' : ''})</span>
+            `;
+        }
 
         // Enable Proceed Button
         const btn = document.getElementById('bookNowBtn');
         btn.disabled = false;
-        btn.className = 'w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm transition-all shadow-md shadow-emerald-600/30 flex items-center justify-center space-x-2 cursor-pointer';
+        btn.className = isEmergency 
+            ? 'w-full py-3.5 rounded-xl bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-700 hover:to-amber-700 text-white font-bold text-sm transition-all shadow-md flex items-center justify-center space-x-2 cursor-pointer'
+            : 'w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm transition-all shadow-md shadow-emerald-600/30 flex items-center justify-center space-x-2 cursor-pointer';
     }
 
     function toggleFavorite(facilityId) {

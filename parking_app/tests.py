@@ -9,6 +9,13 @@ from parking_app.models import (
     ParkingFacility, ParkingFloor, ParkingSlot, Booking, Payment, UserProfile, ContactMessage
 )
 from parking_app.utils import calculate_parking_quote, generate_qr_code_base64
+from parking_app.dsa_min_heap import (
+    BinaryMinHeapPriorityQueue, EmergencyRequest, execute_emergency_priority_dispatch
+)
+from parking_app.automations import (
+    calculate_hospital_document_penalty, calculate_booking_overstay, run_system_automations
+)
+from django.core.files.uploadedfile import SimpleUploadedFile
 
 class ParkingSystemTests(TestCase):
     def setUp(self):
@@ -485,4 +492,260 @@ class ParkingSystemTests(TestCase):
         )
         self.assertEqual(res_emerg.status_code, 200)
         self.assertEqual(res_emerg.json()['intent'], 'emergency_protocol')
+
+    def test_binary_min_heap_priority_queue(self):
+        """Test Binary Min-Heap Priority Queue (DSA) O(log n) dispatch and O(1) peek."""
+        heap = BinaryMinHeapPriorityQueue()
+        self.assertTrue(heap.is_empty())
+
+        # Push items out of order: P4, P2, P1, P3
+        req_p4 = EmergencyRequest(
+            priority_tier='P4',
+            vehicle_plate='DL-01-P4',
+            emergency_type='walkin',
+            facility_name='AIIMS Hospital',
+            driver_name='General Driver'
+        )
+        req_p2 = EmergencyRequest(
+            priority_tier='P2',
+            vehicle_plate='DL-02-P2',
+            emergency_type='emergency_car',
+            facility_name='AIIMS Hospital',
+            driver_name='Dr. Mehta'
+        )
+        req_p1 = EmergencyRequest(
+            priority_tier='P1',
+            vehicle_plate='DL-03-P1',
+            emergency_type='ambulance',
+            facility_name='AIIMS Hospital',
+            driver_name='Ambulance Unit 1'
+        )
+        req_p3 = EmergencyRequest(
+            priority_tier='P3',
+            vehicle_plate='DL-04-P3',
+            emergency_type='prebooked',
+            facility_name='AIIMS Hospital',
+            driver_name='Standard Driver'
+        )
+
+        heap.push(req_p4)
+        heap.push(req_p2)
+        heap.push(req_p1)
+        heap.push(req_p3)
+
+        self.assertEqual(len(heap), 4)
+
+        # O(1) Peak Inspection should return P1 (Ambulance) without removing it
+        peek_top = heap.peek()
+        self.assertIsNotNone(peek_top)
+        self.assertEqual(peek_top.priority_tier, 'P1')
+        self.assertEqual(peek_top.urgency_key, 1)
+        self.assertEqual(len(heap), 4)
+
+        # O(log n) Popping should dispatch in strict priority order: P1 -> P2 -> P3 -> P4
+        popped_1 = heap.pop()
+        self.assertEqual(popped_1.priority_tier, 'P1')
+        self.assertEqual(popped_1.vehicle_plate, 'DL-03-P1')
+
+        popped_2 = heap.pop()
+        self.assertEqual(popped_2.priority_tier, 'P2')
+        self.assertEqual(popped_2.vehicle_plate, 'DL-02-P2')
+
+        popped_3 = heap.pop()
+        self.assertEqual(popped_3.priority_tier, 'P3')
+        self.assertEqual(popped_3.vehicle_plate, 'DL-04-P3')
+
+        popped_4 = heap.pop()
+        self.assertEqual(popped_4.priority_tier, 'P4')
+        self.assertEqual(popped_4.vehicle_plate, 'DL-01-P4')
+
+        self.assertTrue(heap.is_empty())
+
+    def test_emergency_pricing_discount_and_surge(self):
+        """Test Hospital 50% discount vs Airport 50% surge tariff."""
+        start = timezone.now()
+        end = start + timedelta(hours=2)
+
+        # 1. Hospital facility: base rate 50/hr * 2h = 100
+        hospital_facility = ParkingFacility.objects.create(
+            name="AIIMS Emergency Trauma Deck",
+            slug="aiims-test",
+            address="Ring Road",
+            city="New Delhi",
+            hourly_rate=Decimal("50.00"),
+            facility_type="hospital",
+            is_active=True,
+        )
+        hosp_quote = calculate_parking_quote(
+            hospital_facility, self.slot, start, end, is_emergency=True, priority_tier='P1'
+        )
+        # Base: 100, 50% discount = -50 -> discounted base = 50. Total with fee and tax is lower!
+        self.assertEqual(hosp_quote['emergency_discount'], Decimal('50.00'))
+        self.assertEqual(hosp_quote['emergency_surge'], Decimal('0.00'))
+        self.assertLess(hosp_quote['total_price'], Decimal('100.00'))
+
+        # 2. Airport facility: base rate 50/hr * 2h = 100
+        airport_facility = ParkingFacility.objects.create(
+            name="IGI Terminal 3 SkyPark MLCP",
+            slug="igi-t3-test",
+            address="Terminal 3",
+            city="New Delhi",
+            hourly_rate=Decimal("50.00"),
+            facility_type="airport",
+            is_active=True,
+        )
+        air_quote = calculate_parking_quote(
+            airport_facility, self.slot, start, end, is_emergency=True, priority_tier='P2'
+        )
+        # Base: 100, 50% surge = +50 -> surcharged base = 150.
+        self.assertEqual(air_quote['emergency_surge'], Decimal('50.00'))
+        self.assertEqual(air_quote['emergency_discount'], Decimal('0.00'))
+        self.assertGreater(air_quote['total_price'], Decimal('150.00'))
+
+    def test_emergency_slot_blocking_for_general_driver(self):
+        """Verify non-emergency drivers cannot take an emergency-reserved slot."""
+        emergency_slot = ParkingSlot.objects.create(
+            facility=self.facility,
+            floor=self.floor,
+            slot_number="EMERG-01",
+            vehicle_type="sedan",
+            status="available",
+            is_emergency_reserved=True,
+        )
+        start = timezone.now() + timedelta(hours=1)
+        end = start + timedelta(hours=2)
+
+        post_data = {
+            'confirm_and_pay': '1',
+            'slot_id': emergency_slot.id,
+            'start_time': start.isoformat(),
+            'end_time': end.isoformat(),
+            'guest_name': 'Regular Driver',
+            'guest_email': 'reg@example.in',
+            'guest_phone': '+91 99999 11111',
+            'vehicle_plate': 'DL-10-AA-1111',
+            'is_emergency': '0', # Non-emergency driver
+        }
+
+        response = self.client.post('/book/', post_data)
+        # Should redirect back to facility page with error message
+        self.assertEqual(response.status_code, 302)
+        # Slot must still be available
+        emergency_slot.refresh_from_db()
+        self.assertEqual(emergency_slot.status, 'available')
+
+    def test_airport_mandatory_ticket_upload(self):
+        """Verify airport urgent priority bay requires ticket upload."""
+        airport_facility = ParkingFacility.objects.create(
+            name="IGI SkyPark MLCP",
+            slug="igi-skypark-test",
+            address="IGI Airport",
+            city="New Delhi",
+            hourly_rate=Decimal("100.00"),
+            facility_type="airport",
+            is_active=True,
+        )
+        floor = ParkingFloor.objects.create(facility=airport_facility, floor_name="P1", floor_number=1)
+        slot = ParkingSlot.objects.create(facility=airport_facility, floor=floor, slot_number="AIR-01", is_emergency_reserved=True)
+
+        start = timezone.now() + timedelta(hours=1)
+        end = start + timedelta(hours=3)
+
+        # 1. Attempt checkout without flight ticket file -> fails validation
+        post_data_no_file = {
+            'confirm_and_pay': '1',
+            'slot_id': slot.id,
+            'start_time': start.isoformat(),
+            'end_time': end.isoformat(),
+            'guest_name': 'Transit Flyer',
+            'guest_email': 'flyer@example.in',
+            'guest_phone': '+91 88888 22222',
+            'vehicle_plate': 'DL-05-FL-5555',
+            'is_emergency': '1',
+            'priority_tier': 'P2',
+        }
+        res_no_file = self.client.post('/book/', post_data_no_file)
+        self.assertEqual(res_no_file.status_code, 200) # Re-renders checkout with error
+        self.assertContains(res_no_file, "Airport Urgent Transit Bay requires flight ticket")
+
+        # 2. Attempt checkout WITH dummy flight ticket file -> succeeds!
+        fake_ticket = SimpleUploadedFile("flight_ticket.pdf", b"%PDF-1.4 dummy flight ticket content", content_type="application/pdf")
+        post_data_with_file = dict(post_data_no_file)
+        post_data_with_file['verification_document'] = fake_ticket
+
+        res_with_file = self.client.post('/book/', post_data_with_file)
+        self.assertEqual(res_with_file.status_code, 302)
+        booking = Booking.objects.get(vehicle_plate='DL-05-FL-5555')
+        self.assertEqual(booking.verification_status, 'verified')
+        self.assertTrue(bool(booking.verification_document))
+
+    def test_hospital_grace_window_and_hourly_penalty(self):
+        """Verify Hospital 6-Hour Grace Window and ₹200/hr Overdue Penalty."""
+        hosp_facility = ParkingFacility.objects.create(
+            name="Apollo Emergency Hub",
+            slug="apollo-test",
+            address="Sarita Vihar",
+            city="New Delhi",
+            hourly_rate=Decimal("40.00"),
+            facility_type="hospital",
+            is_active=True,
+        )
+        floor = ParkingFloor.objects.create(facility=hosp_facility, floor_name="G", floor_number=1)
+        slot = ParkingSlot.objects.create(facility=hosp_facility, floor=floor, slot_number="HOSP-01", is_emergency_reserved=True)
+
+        start = timezone.now() + timedelta(hours=1)
+        end = start + timedelta(hours=4)
+
+        # 1. Fast-track booking without immediate file upload
+        post_data = {
+            'confirm_and_pay': '1',
+            'slot_id': slot.id,
+            'start_time': start.isoformat(),
+            'end_time': end.isoformat(),
+            'guest_name': 'Emergency Patient Family',
+            'guest_email': 'patient@example.in',
+            'guest_phone': '+91 77777 33333',
+            'vehicle_plate': 'DL-09-EM-9999',
+            'is_emergency': '1',
+            'priority_tier': 'P1',
+            'emergency_type': 'emergency_car',
+        }
+        res = self.client.post('/book/', post_data)
+        self.assertEqual(res.status_code, 302)
+
+        booking = Booking.objects.get(vehicle_plate='DL-09-EM-9999')
+        self.assertEqual(booking.verification_status, 'pending')
+        self.assertIsNotNone(booking.document_deadline)
+
+        # 2. Check penalty within 6-hour window -> penalty is 0
+        now = timezone.now()
+        penalty_check_1 = calculate_hospital_document_penalty(booking, current_time=now)
+        self.assertFalse(penalty_check_1['has_penalty'])
+        self.assertEqual(penalty_check_1['total_penalty'], 0.0)
+
+        # 3. Check penalty 8 hours later (2 hours overdue) -> penalty is ₹400 (2 hrs * 200)
+        time_8h_later = booking.document_deadline + timedelta(hours=2)
+        penalty_check_2 = calculate_hospital_document_penalty(booking, current_time=time_8h_later)
+        self.assertTrue(penalty_check_2['has_penalty'])
+        self.assertEqual(penalty_check_2['overdue_hours'], 2)
+        self.assertEqual(penalty_check_2['total_penalty'], 400.0)
+
+        # 4. Upload hospital paperwork via booking_upload_document_view
+        fake_doc = SimpleUploadedFile("admission_slip.pdf", b"%PDF-1.4 dummy admission slip", content_type="application/pdf")
+        upload_res = self.client.post(
+            f"/booking/{booking.reference_code}/upload-document/",
+            {'verification_document': fake_doc}
+        )
+        self.assertEqual(upload_res.status_code, 302)
+        booking.refresh_from_db()
+        self.assertEqual(booking.verification_status, 'submitted')
+        self.assertTrue(bool(booking.verification_document))
+
+        # 5. Admin approves and verifies document
+        self.client.login(username="adminuser", password="AdminPassword123!")
+        verify_res = self.client.get(f"/admin-portal/booking/{booking.reference_code}/verify-doc/")
+        self.assertEqual(verify_res.status_code, 302)
+        booking.refresh_from_db()
+        self.assertEqual(booking.verification_status, 'verified')
+        self.assertEqual(booking.emergency_penalty, Decimal('0.00'))
 

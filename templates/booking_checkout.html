@@ -35,11 +35,163 @@
         
         <!-- Left: Driver and Vehicle Details & Payment Method Form -->
         <div class="md:col-span-7 space-y-6">
-            <form method="POST" id="checkoutForm" class="space-y-6">
+            <form method="POST" id="checkoutForm" enctype="multipart/form-data" class="space-y-6">
                 {% csrf_token %}
                 <input type="hidden" name="slot_id" value="{{ slot.id }}">
                 <input type="hidden" name="start_time" value="{{ start_iso }}">
                 <input type="hidden" name="end_time" value="{{ end_iso }}">
+                <input type="hidden" name="is_emergency" value="{% if is_emergency %}1{% else %}0{% endif %}">
+
+                {% if is_emergency or slot.is_emergency_reserved or facility.is_emergency_priority_hub %}
+                <!-- Binary Min-Heap Emergency Priority Dispatch Card -->
+                <div class="bg-gradient-to-br from-rose-950/90 via-slate-900 to-forest-950 text-white rounded-3xl p-6 sm:p-7 border-2 border-rose-500/50 shadow-xl space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-rose-500/30 pb-3">
+                        <div>
+                            <div class="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40 text-[11px] font-bold">
+                                <span class="w-2 h-2 rounded-full bg-rose-400 animate-ping"></span>
+                                <span>Binary Min-Heap | Time: O(log n) — Emergency Priority Dispatch</span>
+                            </div>
+                            <h3 class="font-classic text-xl font-bold text-white mt-1.5">
+                                {% if facility.is_hospital %}Hospital Emergency Priority Queue{% elif facility.is_airport %}Airport Urgent Transit Dispatch{% else %}Priority Queue Dispatch{% endif %}
+                            </h3>
+                        </div>
+                        <div class="text-xs font-mono bg-black/40 px-3 py-1.5 rounded-xl border border-rose-500/30 text-rose-200">
+                            Peak: <span class="text-emerald-400 font-bold">O(1)</span> | Pop: <span class="text-amber-400 font-bold">O(log n)</span>
+                        </div>
+                    </div>
+
+                    <p class="text-xs text-rose-200/90 leading-relaxed">
+                        Incoming booking requests are pushed into a Min-Heap keyed on urgency (P1: Ambulance, P2: Urgent Transit, P3: Pre-booked, P4: Walk-in). Peak inspection is O(1) and the most urgent vehicle is popped in O(log n).
+                    </p>
+
+                    <!-- Priority Urgency Tier Radio Selection -->
+                    <div class="space-y-2 pt-1">
+                        <label class="block text-xs font-bold uppercase tracking-wider text-rose-200">Priority Urgency Classification *</label>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                            {% if facility.is_hospital %}
+                            <label class="p-3.5 rounded-2xl border-2 {% if priority_tier == 'P1' %}border-rose-400 bg-rose-900/40{% else %}border-rose-900/60 bg-black/30{% endif %} cursor-pointer flex items-start gap-2.5 hover:border-rose-400 transition-colors">
+                                <input type="radio" name="priority_tier" value="P1" {% if priority_tier == 'P1' %}checked{% endif %} class="mt-0.5 text-rose-600 focus:ring-rose-500">
+                                <div>
+                                    <span class="font-bold text-white block">P1: Critical Medical & Ambulance</span>
+                                    <span class="text-[11px] text-rose-200/80">Highest Urgency (Key 1). Immediate barrier override. Subsidized 50% discount.</span>
+                                </div>
+                            </label>
+                            
+                            <label class="p-3.5 rounded-2xl border-2 {% if priority_tier == 'P2' %}border-rose-400 bg-rose-900/40{% else %}border-rose-900/60 bg-black/30{% endif %} cursor-pointer flex items-start gap-2.5 hover:border-rose-400 transition-colors">
+                                <input type="radio" name="priority_tier" value="P2" {% if priority_tier == 'P2' %}checked{% endif %} class="mt-0.5 text-rose-600 focus:ring-rose-500">
+                                <div>
+                                    <span class="font-bold text-white block">P2: Doctor on Call / Emergency Car</span>
+                                    <span class="text-[11px] text-rose-200/80">Urgency Key 2. Verified private emergency vehicle with 50% medical subsidy.</span>
+                                </div>
+                            </label>
+                            {% elif facility.is_airport %}
+                            <label class="p-3.5 rounded-2xl border-2 {% if priority_tier == 'P2' %}border-amber-400 bg-amber-950/40{% else %}border-amber-900/60 bg-black/30{% endif %} cursor-pointer flex items-start gap-2.5 hover:border-amber-400 transition-colors">
+                                <input type="radio" name="priority_tier" value="P2" checked class="mt-0.5 text-amber-500 focus:ring-amber-500">
+                                <div>
+                                    <span class="font-bold text-white block">P2: Urgent Flight Transit / Rush</span>
+                                    <span class="text-[11px] text-amber-200/80">Urgency Key 2. Express VIP priority bay with verified flight boarding pass (+50% tariff).</span>
+                                </div>
+                            </label>
+
+                            <label class="p-3.5 rounded-2xl border-2 {% if priority_tier == 'P3' %}border-slate-400 bg-slate-900/50{% else %}border-slate-800 bg-black/30{% endif %} cursor-pointer flex items-start gap-2.5 hover:border-slate-400 transition-colors">
+                                <input type="radio" name="priority_tier" value="P3" {% if priority_tier == 'P3' %}checked{% endif %} class="mt-0.5 text-emerald-500 focus:ring-emerald-500">
+                                <div>
+                                    <span class="font-bold text-white block">P3: Pre-booked Standard Reservation</span>
+                                    <span class="text-[11px] text-slate-300">Urgency Key 3. Standard reservation queue.</span>
+                                </div>
+                            </label>
+                            {% else %}
+                            <label class="p-3.5 rounded-2xl border-2 border-emerald-400 bg-emerald-950/40 cursor-pointer flex items-start gap-2.5">
+                                <input type="radio" name="priority_tier" value="P3" checked class="mt-0.5 text-emerald-600">
+                                <div>
+                                    <span class="font-bold text-white block">P3: Pre-booked Standard Queue</span>
+                                    <span class="text-[11px] text-slate-300">Standard heap queue position.</span>
+                                </div>
+                            </label>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Emergency Vehicle Category -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-rose-200 mb-1">Dispatch Vehicle Type *</label>
+                            <select name="emergency_type" class="w-full rounded-xl bg-black/50 border border-rose-500/40 text-white text-xs p-2.5 focus:border-rose-400 focus:ring-rose-400">
+                                <option value="emergency_car" {% if emergency_type == 'emergency_car' %}selected{% endif %}>Emergency Private Vehicle / Car</option>
+                                <option value="ambulance" {% if emergency_type == 'ambulance' %}selected{% endif %}>Emergency Ambulance (ICU / BLS)</option>
+                                <option value="flight_transit" {% if emergency_type == 'flight_transit' %}selected{% endif %}>Airport Flight Rush Passenger Car</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-rose-200 mb-1">Reserved Emergency Slot</label>
+                            <div class="p-2.5 rounded-xl bg-black/40 border border-rose-500/30 text-xs font-mono font-bold text-rose-300">
+                                Bay {{ slot.slot_number }} (Floor: {{ slot.floor.floor_name }})
+                                {% if slot.is_emergency_reserved %}
+                                <span class="ml-2 text-[10px] bg-rose-500 text-white px-2 py-0.5 rounded font-sans">Strictly Emergency Only</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Verification Document Submission -->
+                    <div class="p-4 rounded-2xl bg-black/40 border border-rose-500/30 space-y-3">
+                        {% if facility.is_airport %}
+                            <div class="flex items-center gap-2">
+                                <span class="text-base">✈️</span>
+                                <h4 class="font-bold text-xs uppercase tracking-wider text-amber-300">Airport Flight Ticket Verification (Mandatory)</h4>
+                            </div>
+                            <p class="text-[11px] text-slate-300">
+                                Airport authority security rules mandate uploading your valid Flight Boarding Pass or Ticket to reserve an exclusive emergency transit bay.
+                            </p>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-200 mb-1">Upload Flight Ticket / Boarding Pass (PDF / Image) *</label>
+                                <input type="file" name="verification_document" accept="image/*,application/pdf" required
+                                       class="block w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-amber-500 file:text-slate-950 hover:file:bg-amber-400 cursor-pointer">
+                            </div>
+                        {% elif facility.is_hospital %}
+                            <div class="flex items-center gap-2">
+                                <span class="text-base">🏥</span>
+                                <h4 class="font-bold text-xs uppercase tracking-wider text-rose-300">Hospital Medical Verification Policy</h4>
+                            </div>
+                            
+                            <!-- Radio Choice: Upload Now vs 6-Hour Grace Window -->
+                            <div class="space-y-2 pt-1 text-xs">
+                                <label class="flex items-start gap-2.5 p-3 rounded-xl bg-black/30 border border-rose-500/30 cursor-pointer hover:border-rose-400">
+                                    <input type="radio" name="hospital_doc_action" value="now" checked class="mt-0.5 text-rose-500 focus:ring-rose-400" id="docActionNow" onchange="toggleDocUpload(true)">
+                                    <div>
+                                        <span class="font-bold text-white block">Upload Medical Proof Now</span>
+                                        <span class="text-[11px] text-slate-300">Submit patient admission slip, emergency prescription, or doctor's note immediately.</span>
+                                    </div>
+                                </label>
+
+                                <label class="flex items-start gap-2.5 p-3 rounded-xl bg-black/30 border border-amber-500/30 cursor-pointer hover:border-amber-400">
+                                    <input type="radio" name="hospital_doc_action" value="later" class="mt-0.5 text-amber-500 focus:ring-amber-400" id="docActionLater" onchange="toggleDocUpload(false)">
+                                    <div>
+                                        <span class="font-bold text-amber-300 block">Fast-Track Entry: Upload Later (Within 6-Hour Grace Window)</span>
+                                        <span class="text-[11px] text-slate-300">Critical emergency situation? Enter immediately and upload verification paperwork within 6 hours.</span>
+                                    </div>
+                                </label>
+                            </div>
+
+                            <div id="hospitalUploadField" class="pt-2">
+                                <label class="block text-xs font-semibold text-slate-200 mb-1">Medical Document (Prescription, Admission Slip, or Emergency Note)</label>
+                                <input type="file" name="verification_document" id="docFileInput" accept="image/*,application/pdf"
+                                       class="block w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-rose-500 file:text-white hover:file:bg-rose-600 cursor-pointer">
+                            </div>
+
+                            <!-- Prominent 6-Hour Grace Warning with ₹200/hr Penalty -->
+                            <div class="p-3 rounded-xl bg-rose-500/20 border border-rose-500/40 text-[11px] text-rose-200 space-y-1">
+                                <p class="font-bold flex items-center gap-1.5 text-rose-300">
+                                    <span>⚠️</span> 6-Hour Grace Window & Penalty Policy:
+                                </p>
+                                <p class="leading-relaxed">
+                                    Hospital emergency vehicles can enter immediately. However, valid hospital paperwork must be submitted within <strong>6 hours</strong> of entry. If not uploaded within 6 hours, an automated non-compliance penalty of <strong>₹200 per hour</strong> will be levied past the deadline.
+                                </p>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endif %}
 
                 <!-- Driver Contact Box -->
                 <div class="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200 shadow-classic space-y-4">
@@ -203,6 +355,17 @@
                         <span>Parking Tariff ({{ quote.duration_hours }}h × {{ CURRENCY_SYMBOL }}{{ quote.hourly_rate }}/h)</span>
                         <span class="font-semibold text-slate-900">{{ CURRENCY_SYMBOL }}{{ quote.base_price }}</span>
                     </div>
+                    {% if quote.emergency_discount > 0 %}
+                    <div class="flex justify-between text-emerald-700 font-bold bg-emerald-50 px-2 py-1 rounded">
+                        <span>🏥 Emergency Care Subsidy (50% Off)</span>
+                        <span>-{{ CURRENCY_SYMBOL }}{{ quote.emergency_discount }}</span>
+                    </div>
+                    {% elif quote.emergency_surge > 0 %}
+                    <div class="flex justify-between text-amber-700 font-bold bg-amber-50 px-2 py-1 rounded">
+                        <span>✈️ Urgent Transit Surge Priority (+50%)</span>
+                        <span>+{{ CURRENCY_SYMBOL }}{{ quote.emergency_surge }}</span>
+                    </div>
+                    {% endif %}
                     <div class="flex justify-between">
                         <span>Security & Reservation Fee</span>
                         <span class="font-semibold text-slate-900">{{ CURRENCY_SYMBOL }}{{ quote.service_fee }}</span>
@@ -234,4 +397,19 @@
 
     </div>
 </div>
+
+<script>
+function toggleDocUpload(showUpload) {
+    const field = document.getElementById('hospitalUploadField');
+    const input = document.getElementById('docFileInput');
+    if (field) {
+        if (showUpload) {
+            field.classList.remove('hidden');
+        } else {
+            field.classList.add('hidden');
+            if (input) input.value = '';
+        }
+    }
+}
+</script>
 {% endblock %}

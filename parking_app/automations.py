@@ -17,6 +17,49 @@ from .sql_sync import sync_facilities_to_sql
 DEFAULT_NO_SHOW_GRACE_MINUTES = 20
 DEFAULT_OVERSTAY_GRACE_MINUTES = 10
 DEFAULT_OVERSTAY_HOURLY_PENALTY_MULTIPLIER = 1.5
+DEFAULT_HOSPITAL_DOC_GRACE_HOURS = 6
+DEFAULT_HOSPITAL_DOC_HOURLY_PENALTY = 200 # ₹200 per hour past 6-hour hospital paperwork grace window
+
+
+def calculate_hospital_document_penalty(booking, current_time=None):
+    """
+    Computes hospital emergency document verification penalty:
+    If a hospital emergency reservation was fast-tracked with 'upload later' (6-hr grace),
+    and user fails to upload within 6 hours, penalty of ₹200/hr is levied for every overdue hour.
+    """
+    now = current_time or timezone.now()
+    if not (booking.is_emergency and booking.verification_status == 'pending' and booking.document_deadline):
+        return {
+            'has_penalty': False,
+            'overdue_hours': 0,
+            'hourly_rate': DEFAULT_HOSPITAL_DOC_HOURLY_PENALTY,
+            'total_penalty': 0.0,
+            'deadline_passed': False,
+        }
+
+    if now <= booking.document_deadline:
+        time_left_seconds = (booking.document_deadline - now).total_seconds()
+        hours_left = round(time_left_seconds / 3600.0, 1)
+        return {
+            'has_penalty': False,
+            'overdue_hours': 0,
+            'hours_left': hours_left,
+            'hourly_rate': DEFAULT_HOSPITAL_DOC_HOURLY_PENALTY,
+            'total_penalty': 0.0,
+            'deadline_passed': False,
+        }
+
+    overdue_seconds = (now - booking.document_deadline).total_seconds()
+    overdue_hours = max(1, math.ceil(overdue_seconds / 3600.0))
+    total_penalty = round(overdue_hours * DEFAULT_HOSPITAL_DOC_HOURLY_PENALTY, 2)
+
+    return {
+        'has_penalty': True,
+        'overdue_hours': overdue_hours,
+        'hourly_rate': DEFAULT_HOSPITAL_DOC_HOURLY_PENALTY,
+        'total_penalty': total_penalty,
+        'deadline_passed': True,
+    }
 
 
 def calculate_booking_overstay(booking, current_time=None):
@@ -163,6 +206,33 @@ def run_system_automations(no_show_grace_minutes=DEFAULT_NO_SHOW_GRACE_MINUTES):
                 'timestamp': now.strftime("%I:%M:%S %p"),
             })
 
+    # -------------------------------------------------------------
+    # 4. HOSPITAL EMERGENCY DOCUMENT PENALTY AUDIT (₹200/hr past 6-hr grace)
+    # -------------------------------------------------------------
+    emergency_penalties_flagged = 0
+    pending_emergency_bookings = Booking.objects.filter(
+        is_emergency=True,
+        verification_status='pending',
+        document_deadline__isnull=False,
+        document_deadline__lt=now
+    ).select_related('facility')
+
+    for booking in pending_emergency_bookings:
+        doc_penalty = calculate_hospital_document_penalty(booking, current_time=now)
+        if doc_penalty['has_penalty']:
+            booking.emergency_penalty = doc_penalty['total_penalty']
+            booking.save(update_fields=['emergency_penalty'])
+            emergency_penalties_flagged += 1
+            audit_logs.append({
+                'type': 'emergency_doc_penalty',
+                'reference': booking.reference_code,
+                'plate': booking.vehicle_plate,
+                'facility': booking.facility.name,
+                'slot': booking.slot.slot_number if booking.slot else 'N/A',
+                'message': f"Hospital paperwork overdue by {doc_penalty['overdue_hours']} hrs (past 6-hr grace). ₹{doc_penalty['total_penalty']:.2f} penalty applied (@ ₹200/hr).",
+                'timestamp': now.strftime("%I:%M:%S %p"),
+            })
+
     # Sync state to SQL export
     sync_facilities_to_sql()
 
@@ -173,7 +243,8 @@ def run_system_automations(no_show_grace_minutes=DEFAULT_NO_SHOW_GRACE_MINUTES):
             'no_shows_released': no_shows_released,
             'overstays_flagged': overstays_flagged,
             'slots_recovered': slots_recovered,
-            'total_actions': no_shows_released + overstays_flagged + slots_recovered,
+            'emergency_penalties_flagged': emergency_penalties_flagged,
+            'total_actions': no_shows_released + overstays_flagged + slots_recovered + emergency_penalties_flagged,
         },
         'audit_logs': audit_logs,
     }

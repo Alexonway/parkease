@@ -22,7 +22,8 @@ from .models import (
 from .forms import UserRegistrationForm, ContactForm, ReviewForm, FacilityAdminForm
 from .utils import generate_qr_code_base64, calculate_parking_quote
 from .sql_sync import sync_facilities_to_sql
-from .automations import run_system_automations, calculate_booking_overstay
+from .automations import run_system_automations, calculate_booking_overstay, calculate_hospital_document_penalty
+from .dsa_min_heap import execute_emergency_priority_dispatch, PRIORITY_TIER_CONFIG
 from .ai_assistant import ParkEaseAICopilot
 
 def is_staff_or_admin(user):
@@ -223,7 +224,23 @@ def booking_checkout_view(request):
     if start_dt >= end_dt:
         end_dt = start_dt + timedelta(hours=2)
 
-    quote = calculate_parking_quote(facility, slot, start_dt, end_dt)
+    # Emergency Priority Dispatch Detection (Binary Min-Heap)
+    if request.method == 'POST':
+        is_emergency = request.POST.get('is_emergency') in ['1', 'true', 'True', True]
+    else:
+        is_emergency = (request.GET.get('is_emergency') in ['1', 'true', 'True', True] or 
+                        bool(slot and slot.is_emergency_reserved))
+
+    priority_tier = request.POST.get('priority_tier') or request.GET.get('priority_tier')
+    if not priority_tier:
+        if is_emergency:
+            priority_tier = 'P1' if facility.is_hospital else 'P2'
+        else:
+            priority_tier = 'P3'
+
+    emergency_type = request.POST.get('emergency_type') or request.GET.get('emergency_type') or ('ambulance' if priority_tier == 'P1' else 'emergency_car')
+
+    quote = calculate_parking_quote(facility, slot, start_dt, end_dt, is_emergency=is_emergency, priority_tier=priority_tier)
 
     # Check loyalty discount availability
     user_points = 0
@@ -249,7 +266,18 @@ def booking_checkout_view(request):
         vehicle_type = request.POST.get('vehicle_type', slot.vehicle_type if slot else 'sedan')
         payment_method = request.POST.get('payment_method', 'Credit Card')
 
-        if not (guest_name and guest_email and vehicle_plate):
+        # Document file for emergency verification
+        doc_file = request.FILES.get('verification_document')
+
+        # Validation 1: Emergency-reserved slot cannot be booked by regular non-emergency drivers
+        if slot and slot.is_emergency_reserved and not is_emergency:
+            messages.error(request, f"Bay {slot.slot_number} is strictly reserved for Emergency Priority Dispatch (Ambulances & Emergency Cars). Regular vehicles cannot reserve this slot.")
+            return redirect('facility_detail', slug=facility.slug)
+
+        # Validation 2: Airport Emergency Bay requires flight ticket / boarding pass upload at booking time
+        if facility.is_airport and is_emergency and not doc_file:
+            messages.error(request, "Airport Urgent Transit Bay requires flight ticket or boarding pass document upload.")
+        elif not (guest_name and guest_email and vehicle_plate):
             messages.error(request, "Please provide full driver name, email, and vehicle registration number.")
         else:
             with transaction.atomic():
@@ -267,6 +295,21 @@ def booking_checkout_view(request):
                 if overlapping:
                     messages.error(request, "Apologies! This slot was just reserved by another driver. Please choose another slot.")
                     return redirect('facility_detail', slug=facility.slug)
+
+                # Determine Document Verification Status
+                verification_status = 'none'
+                doc_deadline = None
+                if is_emergency:
+                    if facility.is_airport:
+                        verification_status = 'verified' if doc_file else 'rejected'
+                    elif facility.is_hospital:
+                        if doc_file:
+                            verification_status = 'verified'
+                            doc_deadline = None
+                        else:
+                            # Hospital 6-Hour Emergency Grace: user can upload within 6 hours!
+                            verification_status = 'pending'
+                            doc_deadline = timezone.now() + timedelta(hours=6)
 
                 # Create booking record
                 booking = Booking.objects.create(
@@ -290,7 +333,25 @@ def booking_checkout_view(request):
                     discount_amount=discount_applied,
                     total_price=quote['total_price'],
                     status='confirmed',
+                    priority_tier=priority_tier,
+                    is_emergency=is_emergency,
+                    emergency_type=emergency_type,
+                    verification_document=doc_file,
+                    verification_status=verification_status,
+                    document_deadline=doc_deadline,
                 )
+
+                # Execute Binary Min-Heap Priority Dispatch simulation
+                heap_log = execute_emergency_priority_dispatch(
+                    facility=facility,
+                    slot=locked_slot,
+                    vehicle_plate=vehicle_plate,
+                    priority_tier=priority_tier,
+                    emergency_type=emergency_type,
+                    guest_name=guest_name,
+                    reference_code=booking.reference_code
+                )
+                booking.min_heap_log = heap_log
 
                 # Generate Real QR Code
                 verify_url = request.build_absolute_uri(f"/verify-ticket/{booking.reference_code}/")
@@ -351,6 +412,10 @@ def booking_checkout_view(request):
         'can_redeem_loyalty': can_redeem_loyalty,
         'user_points': user_points,
         'discount_applied': discount_applied,
+        'is_emergency': is_emergency,
+        'priority_tier': priority_tier,
+        'emergency_type': emergency_type,
+        'priority_config': PRIORITY_TIER_CONFIG.get(priority_tier, {}),
     }
     return render(request, 'booking_checkout.html', context)
 
@@ -400,6 +465,28 @@ def booking_cancel_view(request, reference):
             if request.user.is_authenticated:
                 return redirect('dashboard')
             return redirect('booking_confirmation', reference=reference)
+
+    return redirect('booking_confirmation', reference=reference)
+
+
+def booking_upload_document_view(request, reference):
+    """
+    Allows hospital emergency drivers to upload verification paperwork
+    (admission card, prescription, emergency slip) within the 6-hour grace window.
+    Halts ₹200/hr emergency penalty accumulation upon submission.
+    """
+    booking = get_object_or_404(Booking, reference_code=reference)
+
+    if request.method == 'POST':
+        doc_file = request.FILES.get('verification_document')
+        if doc_file:
+            booking.verification_document = doc_file
+            booking.verification_status = 'submitted'
+            booking.document_uploaded_at = timezone.now()
+            booking.save(update_fields=['verification_document', 'verification_status', 'document_uploaded_at'])
+            messages.success(request, f"Medical emergency paperwork for {booking.reference_code} submitted successfully! Your document grace verification is complete and hourly penalties have halted.")
+        else:
+            messages.error(request, "Please choose a document file (PDF, JPG, PNG) before submitting.")
 
     return redirect('booking_confirmation', reference=reference)
 
@@ -976,16 +1063,42 @@ def admin_automations_view(request):
             'overstay_info': info,
         })
 
+    # Hospital Emergency Paperwork Audit Queue (₹200/hr Grace & Penalty Monitor)
+    hospital_emergency_bookings = Booking.objects.filter(
+        facility__facility_type='hospital',
+        is_emergency=True
+    ).select_related('facility', 'slot').order_by('-created_at')[:25]
+
+    hospital_doc_list = []
+    for b in hospital_emergency_bookings:
+        penalty_info = calculate_hospital_document_penalty(b, current_time=now)
+        hospital_doc_list.append({
+            'booking': b,
+            'penalty_info': penalty_info,
+        })
+
     context = {
         'now': now,
         'no_show_candidates': no_show_candidates,
         'overstay_list': overstay_list,
+        'hospital_doc_list': hospital_doc_list,
         'total_facilities': total_facilities,
         'total_slots': total_slots,
         'occupied_slots': occupied_slots,
         'available_slots': available_slots,
     }
     return render(request, 'admin_automations.html', context)
+
+
+@admin_required
+def admin_verify_document_view(request, reference):
+    """Admin action to approve/verify hospital or airport emergency verification paperwork."""
+    booking = get_object_or_404(Booking, reference_code=reference)
+    booking.verification_status = 'verified'
+    booking.emergency_penalty = Decimal('0.00')
+    booking.save(update_fields=['verification_status', 'emergency_penalty'])
+    messages.success(request, f"Emergency document for booking {booking.reference_code} has been approved and verified!")
+    return redirect('admin_automations')
 
 
 @admin_required

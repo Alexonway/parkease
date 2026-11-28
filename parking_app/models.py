@@ -54,6 +54,13 @@ class ParkingFacility(models.Model):
     gallery_images = models.JSONField(default=list, blank=True)
     description = models.TextField(blank=True)
     
+    FACILITY_TYPES = [
+        ('general', 'General Commercial MLCP'),
+        ('hospital', 'Hospital & Emergency Care Hub'),
+        ('airport', 'Airport & Flight Transit Terminal'),
+    ]
+    facility_type = models.CharField(max_length=25, choices=FACILITY_TYPES, default='general')
+
     is_24_7 = models.BooleanField(default=True)
     opening_time = models.TimeField(null=True, blank=True)
     closing_time = models.TimeField(null=True, blank=True)
@@ -93,6 +100,32 @@ class ParkingFacility(models.Model):
         occupied = total - self.available_slots_count
         return int((occupied / total) * 100)
 
+    @property
+    def is_hospital(self):
+        if self.facility_type == 'hospital':
+            return True
+        name_lower = self.name.lower()
+        return any(k in name_lower for k in ['hospital', 'aiims', 'medanta', 'clinic', 'medical', 'emergency'])
+
+    @property
+    def is_airport(self):
+        if self.facility_type == 'airport':
+            return True
+        name_lower = self.name.lower()
+        return any(k in name_lower for k in ['airport', 'terminal', 'skypark', 'aerocity'])
+
+    @property
+    def is_emergency_priority_hub(self):
+        return self.is_hospital or self.is_airport
+
+    @property
+    def emergency_slots(self):
+        return self.slots.filter(is_emergency_reserved=True)
+
+    @property
+    def emergency_slots_count(self):
+        return self.emergency_slots.count()
+
 
 class ParkingFloor(models.Model):
     facility = models.ForeignKey(ParkingFacility, on_delete=models.CASCADE, related_name='floors')
@@ -129,6 +162,7 @@ class ParkingSlot(models.Model):
     vehicle_type = models.CharField(max_length=20, choices=VEHICLE_TYPES, default='sedan')
     has_ev_charger = models.BooleanField(default=False)
     is_handicap = models.BooleanField(default=False)
+    is_emergency_reserved = models.BooleanField(default=False)
     status = models.CharField(max_length=20, choices=SLOT_STATUS, default='available')
     price_multiplier = models.DecimalField(max_digits=4, decimal_places=2, default=1.00)
 
@@ -139,6 +173,10 @@ class ParkingSlot(models.Model):
     def __str__(self):
         return f"{self.slot_number} ({self.facility.name})"
 
+    @property
+    def is_emergency_slot(self):
+        return self.is_emergency_reserved
+
 
 class Booking(models.Model):
     STATUS_CHOICES = [
@@ -148,9 +186,35 @@ class Booking(models.Model):
         ('cancelled', 'Cancelled & Refunded'),
     ]
 
+    PRIORITY_TIERS = [
+        ('P1', 'P1: Ambulance & Critical Medical Emergency'),
+        ('P2', 'P2: Urgent Flight Transit / Doctor on Call'),
+        ('P3', 'P3: Pre-booked Standard Reservation'),
+        ('P4', 'P4: Walk-in / General Queue'),
+    ]
+
+    VERIFICATION_STATUSES = [
+        ('none', 'Not Applicable'),
+        ('pending', 'Pending Document Upload (6-Hour Grace)'),
+        ('submitted', 'Document Uploaded (Awaiting Review)'),
+        ('verified', 'Verified & Approved'),
+        ('rejected', 'Rejected / Invalid Document'),
+    ]
+
     reference_code = models.CharField(max_length=20, unique=True, default=generate_booking_reference, db_index=True)
     user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='bookings')
     
+    # Priority & Emergency Dispatch (Binary Min-Heap)
+    priority_tier = models.CharField(max_length=10, choices=PRIORITY_TIERS, default='P3')
+    is_emergency = models.BooleanField(default=False)
+    emergency_type = models.CharField(max_length=50, blank=True) # ambulance, emergency_car, urgent_transit
+    verification_document = models.FileField(upload_to='emergency_docs/', null=True, blank=True)
+    verification_status = models.CharField(max_length=20, choices=VERIFICATION_STATUSES, default='none')
+    document_deadline = models.DateTimeField(null=True, blank=True) # Hospital: created_at + 6 hours
+    document_uploaded_at = models.DateTimeField(null=True, blank=True)
+    emergency_penalty = models.DecimalField(max_digits=8, decimal_places=2, default=0.00)
+    min_heap_log = models.JSONField(default=dict, blank=True)
+
     # Guest / Driver info
     guest_name = models.CharField(max_length=100)
     guest_email = models.EmailField()
@@ -216,6 +280,26 @@ class Booking(models.Model):
             return False
         # Allow cancellation if current time is before start time or within reasonable window
         return timezone.now() < self.start_time
+
+    @property
+    def is_document_overdue(self):
+        if self.verification_status == 'pending' and self.document_deadline:
+            return timezone.now() > self.document_deadline
+        return False
+
+    @property
+    def hours_past_deadline(self):
+        if self.is_document_overdue:
+            import math
+            diff = (timezone.now() - self.document_deadline).total_seconds()
+            return max(1, math.ceil(diff / 3600.0))
+        return 0
+
+    @property
+    def calculated_emergency_penalty(self):
+        if self.is_document_overdue:
+            return self.hours_past_deadline * 200
+        return float(self.emergency_penalty)
 
 
 class Payment(models.Model):
