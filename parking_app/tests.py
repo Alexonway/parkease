@@ -6,7 +6,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 from parking_app.models import (
-    ParkingFacility, ParkingFloor, ParkingSlot, Booking, Payment, UserProfile, ContactMessage
+    ParkingFacility, ParkingFloor, ParkingSlot, Booking, Payment, PenaltyPayment, UserProfile, ContactMessage
 )
 from parking_app.utils import calculate_parking_quote, generate_qr_code_base64
 from parking_app.dsa_min_heap import (
@@ -748,4 +748,102 @@ class ParkingSystemTests(TestCase):
         booking.refresh_from_db()
         self.assertEqual(booking.verification_status, 'verified')
         self.assertEqual(booking.emergency_penalty, Decimal('0.00'))
+
+    def test_user_penalty_view_and_payment_option(self):
+        """
+        Verify that a user can see their overdue/penalty fees,
+        and submit payment using the dedicated penalty payment option.
+        """
+        hosp_facility = ParkingFacility.objects.create(
+            name="Max Super Speciality Hospital",
+            slug="max-hospital-test",
+            address="Saket",
+            city="New Delhi",
+            hourly_rate=Decimal("60.00"),
+            facility_type="hospital",
+            is_active=True,
+        )
+        floor = ParkingFloor.objects.create(facility=hosp_facility, floor_name="P1", floor_number=1)
+        slot = ParkingSlot.objects.create(facility=hosp_facility, floor=floor, slot_number="MAX-EM-01", is_emergency_reserved=True)
+
+        # Create emergency booking with 6-hr grace deadline set 1h50m in the past (2 billable overdue hours @ 200/hr = 400)
+        past_deadline = timezone.now() - timedelta(hours=1, minutes=50)
+        booking = Booking.objects.create(
+            user=self.user,
+            guest_name="Rohan Sharma",
+            guest_email="rohan@example.in",
+            guest_phone="+91 98111 22334",
+            facility=hosp_facility,
+            floor=floor,
+            slot=slot,
+            vehicle_plate="DL-03-EM-8888",
+            start_time=timezone.now() - timedelta(hours=2),
+            end_time=timezone.now() + timedelta(hours=2),
+            duration_hours=4.0,
+            hourly_rate=Decimal("30.00"),
+            base_price=Decimal("120.00"),
+            service_fee=Decimal("1.50"),
+            tax_amount=Decimal("9.72"),
+            total_price=Decimal("131.22"),
+            status='confirmed',
+            is_emergency=True,
+            priority_tier='P1',
+            verification_status='pending',
+            document_deadline=past_deadline,
+            emergency_penalty=Decimal('400.00'), # 2 hours overdue * ₹200/hr
+        )
+
+        # 1. Verify penalty detection on booking model properties
+        self.assertTrue(booking.has_penalty)
+        self.assertEqual(booking.total_outstanding_penalty, Decimal('400.00'))
+
+        # 2. Test GET on penalty payment view: user inspects penalty breakdown
+        self.client.login(username="testdriver", password="TestPassword123!")
+        pay_url = f"/booking/{booking.reference_code}/pay-penalty/"
+        res_get = self.client.get(pay_url)
+        self.assertEqual(res_get.status_code, 200)
+        self.assertContains(res_get, "Settle Outstanding Penalty & Overdue Pays")
+        self.assertContains(res_get, "Total Penalty Due")
+        self.assertContains(res_get, "400.00")
+        self.assertContains(res_get, "Hospital 6-Hour Document Grace Non-Compliance")
+
+        # 3. Test booking confirmation and dashboard show the penalty payment option
+        res_conf = self.client.get(f"/booking/{booking.reference_code}/")
+        self.assertEqual(res_conf.status_code, 200)
+        self.assertContains(res_conf, "Outstanding Overdue Penalty Payable")
+        self.assertContains(res_conf, "Pay Penalty Online")
+
+        res_dash = self.client.get("/dashboard/")
+        self.assertEqual(res_dash.status_code, 200)
+        self.assertContains(res_dash, "Outstanding Overdue Penalties")
+        self.assertContains(res_dash, "Pay Penalty")
+
+        # 4. Test POST submission to pay penalty
+        post_data = {
+            'payment_method': 'UPI Instant (GPay / PhonePe / Paytm)',
+        }
+        res_post = self.client.post(pay_url, post_data)
+        self.assertEqual(res_post.status_code, 302)
+        self.assertRedirects(res_post, f"/booking/{booking.reference_code}/")
+
+        # 5. Verify database updates and PenaltyPayment record creation
+        booking.refresh_from_db()
+        self.assertTrue(booking.penalty_settled)
+        self.assertEqual(booking.penalty_paid, Decimal('400.00'))
+        self.assertEqual(booking.emergency_penalty, Decimal('0.00'))
+        self.assertFalse(booking.has_penalty)
+        self.assertEqual(booking.total_outstanding_penalty, Decimal('0.00'))
+
+        # PenaltyPayment ledger check
+        penalty_payment = PenaltyPayment.objects.get(booking=booking)
+        self.assertEqual(penalty_payment.amount, Decimal('400.00'))
+        self.assertEqual(penalty_payment.status, 'successful')
+        self.assertIn("PEN_", penalty_payment.transaction_id)
+        self.assertEqual(penalty_payment.payment_method, 'UPI Instant (GPay / PhonePe / Paytm)')
+
+        # 6. Verify confirmation page displays the settled clearance badge
+        res_conf_settled = self.client.get(f"/booking/{booking.reference_code}/")
+        self.assertEqual(res_conf_settled.status_code, 200)
+        self.assertContains(res_conf_settled, "Overdue Penalty Settled")
+        self.assertContains(res_conf_settled, "CLEARED")
 

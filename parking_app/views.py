@@ -17,7 +17,7 @@ import re
 
 from .models import (
     UserProfile, ParkingFacility, ParkingFloor, ParkingSlot,
-    Booking, Payment, Review, Reward, Favorite, ContactMessage
+    Booking, Payment, PenaltyPayment, Review, Reward, Favorite, ContactMessage
 )
 from .forms import UserRegistrationForm, ContactForm, ReviewForm, FacilityAdminForm
 from .utils import generate_qr_code_base64, calculate_parking_quote
@@ -423,10 +423,14 @@ def booking_checkout_view(request):
 def booking_confirmation_view(request, reference):
     booking = get_object_or_404(Booking, reference_code=reference)
     payment = getattr(booking, 'payment', None)
+    penalty_payments = booking.penalty_payments.all()
     
     context = {
         'booking': booking,
         'payment': payment,
+        'penalty_payments': penalty_payments,
+        'has_penalty': booking.has_penalty,
+        'total_outstanding_penalty': booking.total_outstanding_penalty,
         'is_owner': (request.user.is_authenticated and booking.user == request.user) or request.user.is_staff,
     }
     return render(request, 'booking_confirmation.html', context)
@@ -489,6 +493,91 @@ def booking_upload_document_view(request, reference):
             messages.error(request, "Please choose a document file (PDF, JPG, PNG) before submitting.")
 
     return redirect('booking_confirmation', reference=reference)
+
+
+def booking_pay_penalty_view(request, reference):
+    """
+    Dedicated view for drivers to view itemized penalty / overdue charges
+    (Hospital Document 6-hr Overdue @ ₹200/hr, Facility Overstay)
+    and submit penalty payment online to clear their barrier exit lock.
+    """
+    booking = get_object_or_404(Booking, reference_code=reference)
+
+    now = timezone.now()
+    doc_penalty_info = calculate_hospital_document_penalty(booking, current_time=now)
+    overstay_info = calculate_booking_overstay(booking, current_time=now)
+
+    # Determine outstanding penalty amounts
+    hospital_penalty_due = Decimal(str(doc_penalty_info['total_penalty'])) if doc_penalty_info['has_penalty'] else Decimal('0.00')
+    overstay_penalty_due = Decimal(str(overstay_info['penalty_amount'])) if overstay_info['exceeded_grace'] else Decimal('0.00')
+
+    # Retain recorded penalties if any
+    if hospital_penalty_due == Decimal('0.00') and booking.emergency_penalty > Decimal('0.00') and not booking.penalty_settled:
+        hospital_penalty_due = booking.emergency_penalty
+    if overstay_penalty_due == Decimal('0.00') and booking.overstay_penalty > Decimal('0.00') and not booking.penalty_settled:
+        overstay_penalty_due = booking.overstay_penalty
+
+    total_calculated = hospital_penalty_due + overstay_penalty_due
+    total_penalty_due = max(Decimal('0.00'), total_calculated - booking.penalty_paid)
+
+    if request.method == 'POST':
+        if total_penalty_due <= Decimal('0.00'):
+            messages.info(request, "This booking has zero outstanding penalty balance.")
+            return redirect('booking_confirmation', reference=booking.reference_code)
+
+        payment_method = request.POST.get('payment_method', 'Credit/Debit Card (Instant Demo)')
+
+        # Determine penalty type for payment record
+        if hospital_penalty_due > 0 and overstay_penalty_due > 0:
+            penalty_type = 'combined'
+            desc = f"Settled ₹{hospital_penalty_due} hospital documentation overdue penalty and ₹{overstay_penalty_due} overstay penalty."
+        elif hospital_penalty_due > 0:
+            penalty_type = 'hospital_doc'
+            desc = f"Settled ₹{hospital_penalty_due} hospital 6-hour paperwork overdue penalty (@ ₹200/hr)."
+        else:
+            penalty_type = 'overstay'
+            desc = f"Settled ₹{overstay_penalty_due} overstay parking penalty."
+
+        with transaction.atomic():
+            txn_id = f"PEN_{now.strftime('%y%m%d%H%M')}_{booking.reference_code}"
+            penalty_payment = PenaltyPayment.objects.create(
+                booking=booking,
+                penalty_type=penalty_type,
+                transaction_id=txn_id,
+                amount=total_penalty_due,
+                currency='INR',
+                payment_method=payment_method,
+                status='successful',
+                receipt_note=desc,
+            )
+
+            # Settle booking penalties
+            booking.penalty_paid += total_penalty_due
+            booking.penalty_settled = True
+            booking.penalty_settled_at = now
+            booking.emergency_penalty = Decimal('0.00')
+            booking.overstay_penalty = Decimal('0.00')
+            if booking.verification_status == 'pending':
+                booking.verification_status = 'verified'
+            booking.save()
+
+            messages.success(
+                request,
+                f"Penalty payment of ₹{total_penalty_due:.2f} received successfully! "
+                f"Transaction ID: {penalty_payment.transaction_id}. Your parking barrier exit clearance is now active."
+            )
+            return redirect('booking_confirmation', reference=booking.reference_code)
+
+    context = {
+        'booking': booking,
+        'doc_penalty_info': doc_penalty_info,
+        'overstay_info': overstay_info,
+        'hospital_penalty_due': hospital_penalty_due,
+        'overstay_penalty_due': overstay_penalty_due,
+        'total_penalty_due': total_penalty_due,
+        'currency_symbol': '₹',
+    }
+    return render(request, 'booking_pay_penalty.html', context)
 
 
 def verify_ticket_view(request, reference=None):
@@ -621,6 +710,10 @@ def dashboard_view(request):
     
     total_spent = bookings.filter(status__in=['confirmed', 'checked_in', 'completed']).aggregate(Sum('total_price'))['total_price__sum'] or Decimal('0.00')
 
+    # Detect any active penalty on active or recent bookings
+    active_penalties_count = sum(1 for b in active_bookings if b.has_penalty)
+    total_penalty_due = sum((b.total_outstanding_penalty for b in active_bookings), Decimal('0.00'))
+
     # Profile update
     if request.method == 'POST' and 'update_profile' in request.POST:
         profile.phone = request.POST.get('phone', profile.phone)
@@ -643,6 +736,8 @@ def dashboard_view(request):
         'favorites': favorites,
         'rewards': rewards,
         'total_spent': total_spent,
+        'active_penalties_count': active_penalties_count,
+        'total_penalty_due': total_penalty_due,
     }
     return render(request, 'dashboard.html', context)
 

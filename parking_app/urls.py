@@ -9,6 +9,7 @@ urlpatterns = [
     path('booking/<str:reference>/', views.booking_confirmation_view, name='booking_confirmation'),
     path('booking/<str:reference>/cancel/', views.booking_cancel_view, name='booking_cancel'),
     path('booking/<str:reference>/upload-document/', views.booking_upload_document_view, name='booking_upload_document'),
+    path('booking/<str:reference>/pay-penalty/', views.booking_pay_penalty_view, name='booking_pay_penalty'),
     path('verify-ticket/', views.verify_ticket_view, name='verify_ticket'),
     path('verify-ticket/<str:reference>/', views.verify_ticket_view, name='verify_ticket_ref'),
     path('admin-portal/scanner/', views.verify_ticket_view, name='admin_scanner'),

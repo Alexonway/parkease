@@ -254,11 +254,14 @@
                                         {{ item.booking.get_verification_status_display }}
                                     </span>
                                 </td>
-                                <td class="py-3 font-mono font-bold text-sm {% if item.penalty_info.has_penalty %}text-rose-600{% else %}text-slate-400{% endif %}">
-                                    {% if item.penalty_info.has_penalty %}
-                                        ₹{{ item.penalty_info.total_penalty|floatformat:2 }}
+                                <td class="py-3 font-mono font-bold text-sm">
+                                    {% if item.booking.penalty_settled %}
+                                        <span class="text-emerald-600 font-sans font-bold text-xs block">✓ Paid & Settled</span>
+                                        <span class="text-[10px] text-slate-400 font-mono">₹{{ item.booking.penalty_paid|floatformat:2 }}</span>
+                                    {% elif item.penalty_info.has_penalty %}
+                                        <span class="text-rose-600">₹{{ item.penalty_info.total_penalty|floatformat:2 }}</span>
                                     {% else %}
-                                        ₹0.00
+                                        <span class="text-slate-400">₹0.00</span>
                                     {% endif %}
                                 </td>
                                 <td class="py-3 text-right space-x-2">

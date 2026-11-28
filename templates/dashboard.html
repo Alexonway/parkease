@@ -60,6 +60,28 @@
         </div>
     </div>
 
+    {% if active_penalties_count > 0 %}
+    <!-- Outstanding Penalty Alert Banner on Dashboard -->
+    <div class="mb-10 p-5 rounded-3xl bg-rose-50 border-2 border-rose-300 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex items-center gap-3 text-rose-950">
+            <span class="w-3.5 h-3.5 rounded-full bg-rose-600 animate-ping shrink-0"></span>
+            <div>
+                <h3 class="font-classic text-base font-bold text-rose-900">
+                    Action Required: {{ active_penalties_count }} Reservation(s) with Outstanding Overdue Penalties
+                </h3>
+                <p class="text-xs text-rose-800 mt-0.5">
+                    Total Overdue Penalty: <strong class="text-rose-900 font-mono">{{ CURRENCY_SYMBOL }}{{ total_penalty_due|floatformat:2 }}</strong>. Settle your balance online to maintain unrestricted barrier exit authorization.
+                </p>
+            </div>
+        </div>
+        <div class="shrink-0">
+            <span class="px-3 py-1.5 rounded-xl bg-rose-600 text-white font-bold text-xs uppercase tracking-wider">
+                Penalty Active
+            </span>
+        </div>
+    </div>
+    {% endif %}
+
     <!-- Active Reservations Section -->
     <div class="space-y-6 mb-12">
         <div class="flex items-center justify-between">
@@ -112,9 +134,32 @@
                             </div>
                         </div>
 
+                        {% if b.has_penalty %}
+                        <!-- Overdue Warning Strip -->
+                        <div class="px-6 py-2.5 bg-rose-50 border-t border-rose-200 text-xs flex items-center justify-between text-rose-900">
+                            <span class="font-bold flex items-center gap-1.5">
+                                <span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
+                                Overdue Penalty: {{ CURRENCY_SYMBOL }}{{ b.total_outstanding_penalty|floatformat:2 }}
+                            </span>
+                            <a href="{% url 'booking_pay_penalty' reference=b.reference_code %}" class="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-lg text-[11px] transition-colors shadow-xs">
+                                Pay Penalty &rarr;
+                            </a>
+                        </div>
+                        {% elif b.penalty_settled %}
+                        <div class="px-6 py-2 bg-emerald-50 border-t border-emerald-200 text-[11px] text-emerald-800 font-semibold flex items-center justify-between">
+                            <span>✓ Overdue Penalty Settled & Cleared</span>
+                            <span class="text-emerald-700 font-mono">Paid {{ CURRENCY_SYMBOL }}{{ b.penalty_paid|floatformat:2 }}</span>
+                        </div>
+                        {% endif %}
+
                         <div class="p-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
                             <span class="text-xs font-bold text-forest-950">Paid: {{ CURRENCY_SYMBOL }}{{ b.total_price }}</span>
                             <div class="flex items-center space-x-2">
+                                {% if b.has_penalty %}
+                                <a href="{% url 'booking_pay_penalty' reference=b.reference_code %}" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-colors shadow-xs flex items-center gap-1">
+                                    Pay Penalty ({{ CURRENCY_SYMBOL }}{{ b.total_outstanding_penalty|floatformat:2 }})
+                                </a>
+                                {% endif %}
                                 <a href="{% url 'booking_confirmation' reference=b.reference_code %}" class="px-4 py-2 rounded-xl bg-forest-900 text-white hover:bg-forest-950 text-xs font-semibold transition-colors flex items-center gap-1.5 shadow-xs">
                                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"></path></svg>
                                     View Digital Pass

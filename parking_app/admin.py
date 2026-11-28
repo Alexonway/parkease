@@ -1,7 +1,7 @@
 from django.contrib import admin
 from .models import (
     UserProfile, ParkingFacility, ParkingFloor, ParkingSlot,
-    Booking, Payment, Review, Reward, Favorite, ContactMessage
+    Booking, Payment, PenaltyPayment, Review, Reward, Favorite, ContactMessage
 )
 
 @admin.register(UserProfile)
@@ -49,6 +49,12 @@ class BookingAdmin(admin.ModelAdmin):
 class PaymentAdmin(admin.ModelAdmin):
     list_display = ('transaction_id', 'booking', 'amount', 'currency', 'payment_method', 'status', 'paid_at')
     list_filter = ('status', 'payment_method')
+    search_fields = ('transaction_id', 'booking__reference_code')
+
+@admin.register(PenaltyPayment)
+class PenaltyPaymentAdmin(admin.ModelAdmin):
+    list_display = ('transaction_id', 'booking', 'penalty_type', 'amount', 'currency', 'payment_method', 'status', 'paid_at')
+    list_filter = ('penalty_type', 'status', 'payment_method')
     search_fields = ('transaction_id', 'booking__reference_code')
 
 @admin.register(Review)

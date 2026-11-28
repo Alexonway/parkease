@@ -231,7 +231,25 @@
                                 </div>
                             </div>
 
-                            {% if overstay_info and overstay_info.exceeded_grace %}
+                            {% if booking.has_penalty %}
+                                <div class="mt-4 p-4 rounded-2xl bg-rose-50 border-2 border-rose-300 text-rose-950 flex flex-col sm:flex-row items-center justify-between gap-3">
+                                    <div>
+                                        <p class="font-bold text-xs text-rose-900 flex items-center gap-1.5">
+                                            <span class="w-2 h-2 rounded-full bg-rose-600 animate-ping"></span>
+                                            Outstanding Penalty Due: ₹{{ booking.total_outstanding_penalty|floatformat:2 }}
+                                        </p>
+                                        <p class="text-[11px] text-rose-800 mt-0.5">Barrier exit clearance requires penalty settlement.</p>
+                                    </div>
+                                    <a href="{% url 'booking_pay_penalty' reference=booking.reference_code %}" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs transition-colors shrink-0 shadow-xs">
+                                        Pay Penalty Online &rarr;
+                                    </a>
+                                </div>
+                            {% elif booking.penalty_settled %}
+                                <div class="mt-4 p-3 rounded-2xl bg-emerald-50 border border-emerald-300 text-emerald-950 flex items-center justify-between text-xs">
+                                    <span class="font-bold text-emerald-800">✓ Overdue Penalty Settled (₹{{ booking.penalty_paid|floatformat:2 }})</span>
+                                    <span class="font-mono text-[10px] text-emerald-700 font-bold">BARRIER CLEARANCE ACTIVE</span>
+                                </div>
+                            {% elif overstay_info and overstay_info.exceeded_grace %}
                                 <div class="mt-4 p-3.5 rounded-2xl bg-rose-50 border border-rose-300 text-rose-950 flex items-center justify-between">
                                     <div class="flex items-center gap-2.5">
                                         <span class="w-8 h-8 rounded-xl bg-rose-500 text-white flex items-center justify-center font-bold text-sm shrink-0">⚠️</span>
@@ -240,7 +258,7 @@
                                             <p class="text-[11px] text-rose-800 mt-0.5">Vehicle exceeded scheduled exit. Accrued penalty: <strong class="font-mono text-rose-600 font-bold">₹{{ overstay_info.penalty_amount|floatformat:2 }}</strong> ({{ overstay_info.overstay_hours }}h billable at ₹{{ overstay_info.penalty_rate_per_hour }}/hr).</p>
                                         </div>
                                     </div>
-                                    <span class="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold text-xs shrink-0">Collect Settlement</span>
+                                    <a href="{% url 'booking_pay_penalty' reference=booking.reference_code %}" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold text-xs shrink-0">Settle Penalty</a>
                                 </div>
                             {% endif %}
 

@@ -28,13 +28,14 @@ def calculate_hospital_document_penalty(booking, current_time=None):
     and user fails to upload within 6 hours, penalty of ₹200/hr is levied for every overdue hour.
     """
     now = current_time or timezone.now()
-    if not (booking.is_emergency and booking.verification_status == 'pending' and booking.document_deadline):
+    if booking.penalty_settled or not (booking.is_emergency and booking.verification_status == 'pending' and booking.document_deadline):
         return {
             'has_penalty': False,
             'overdue_hours': 0,
             'hourly_rate': DEFAULT_HOSPITAL_DOC_HOURLY_PENALTY,
             'total_penalty': 0.0,
             'deadline_passed': False,
+            'settled': getattr(booking, 'penalty_settled', False),
         }
 
     if now <= booking.document_deadline:
@@ -81,6 +82,18 @@ def calculate_booking_overstay(booking, current_time=None):
     end_time = booking.end_time
 
     penalty_rate = round(float(booking.hourly_rate) * DEFAULT_OVERSTAY_HOURLY_PENALTY_MULTIPLIER, 2)
+    if getattr(booking, 'penalty_settled', False):
+        return {
+            'has_overstay': False,
+            'overstay_minutes': 0,
+            'overstay_hours': 0,
+            'grace_period_minutes': DEFAULT_OVERSTAY_GRACE_MINUTES,
+            'exceeded_grace': False,
+            'penalty_rate_per_hour': penalty_rate,
+            'penalty_amount': 0.0,
+            'settled': True,
+        }
+
     if now <= end_time:
         return {
             'has_overstay': False,
@@ -213,6 +226,7 @@ def run_system_automations(no_show_grace_minutes=DEFAULT_NO_SHOW_GRACE_MINUTES):
     pending_emergency_bookings = Booking.objects.filter(
         is_emergency=True,
         verification_status='pending',
+        penalty_settled=False,
         document_deadline__isnull=False,
         document_deadline__lt=now
     ).select_related('facility')

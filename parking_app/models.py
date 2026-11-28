@@ -1,6 +1,7 @@
 from django.db import models
 from django.contrib.auth.models import User
 from django.utils import timezone
+from decimal import Decimal
 import uuid
 import random
 import string
@@ -212,7 +213,11 @@ class Booking(models.Model):
     verification_status = models.CharField(max_length=20, choices=VERIFICATION_STATUSES, default='none')
     document_deadline = models.DateTimeField(null=True, blank=True) # Hospital: created_at + 6 hours
     document_uploaded_at = models.DateTimeField(null=True, blank=True)
-    emergency_penalty = models.DecimalField(max_digits=8, decimal_places=2, default=0.00)
+    emergency_penalty = models.DecimalField(max_digits=8, decimal_places=2, default=Decimal('0.00'))
+    overstay_penalty = models.DecimalField(max_digits=8, decimal_places=2, default=Decimal('0.00'))
+    penalty_paid = models.DecimalField(max_digits=8, decimal_places=2, default=Decimal('0.00'))
+    penalty_settled = models.BooleanField(default=False)
+    penalty_settled_at = models.DateTimeField(null=True, blank=True)
     min_heap_log = models.JSONField(default=dict, blank=True)
 
     # Guest / Driver info
@@ -297,9 +302,42 @@ class Booking(models.Model):
 
     @property
     def calculated_emergency_penalty(self):
+        if self.penalty_settled:
+            return 0.0
         if self.is_document_overdue:
-            return self.hours_past_deadline * 200
+            return float(self.hours_past_deadline * 200)
         return float(self.emergency_penalty)
+
+    @property
+    def hospital_overdue_penalty_amount(self):
+        if self.penalty_settled:
+            return Decimal('0.00')
+        return Decimal(str(self.calculated_emergency_penalty or 0))
+
+    @property
+    def overstay_penalty_amount(self):
+        if self.penalty_settled:
+            return Decimal('0.00')
+        if self.overstay_penalty and Decimal(str(self.overstay_penalty)) > Decimal('0.00'):
+            return Decimal(str(self.overstay_penalty))
+        if self.status == 'checked_in' and timezone.now() > self.end_time:
+            from .automations import calculate_booking_overstay
+            overstay = calculate_booking_overstay(self)
+            if overstay['exceeded_grace']:
+                return Decimal(str(overstay['penalty_amount']))
+        return Decimal('0.00')
+
+    @property
+    def total_outstanding_penalty(self):
+        if self.penalty_settled:
+            return Decimal('0.00')
+        total = self.hospital_overdue_penalty_amount + self.overstay_penalty_amount
+        paid = Decimal(str(self.penalty_paid or 0))
+        return max(Decimal('0.00'), total - paid)
+
+    @property
+    def has_penalty(self):
+        return self.total_outstanding_penalty > Decimal('0.00')
 
 
 class Payment(models.Model):
@@ -321,6 +359,30 @@ class Payment(models.Model):
 
     def __str__(self):
         return f"{self.transaction_id} - ${self.amount} ({self.status})"
+
+
+class PenaltyPayment(models.Model):
+    PENALTY_TYPES = [
+        ('hospital_doc', 'Hospital Document Grace Overdue Penalty (₹200/hr)'),
+        ('overstay', 'Facility Overstay Penalty'),
+        ('combined', 'Combined Outstanding Penalty'),
+    ]
+
+    booking = models.ForeignKey(Booking, on_delete=models.CASCADE, related_name='penalty_payments')
+    penalty_type = models.CharField(max_length=40, choices=PENALTY_TYPES, default='hospital_doc')
+    transaction_id = models.CharField(max_length=60, unique=True)
+    amount = models.DecimalField(max_digits=8, decimal_places=2)
+    currency = models.CharField(max_length=10, default='INR')
+    payment_method = models.CharField(max_length=50, default='Credit/Debit Card (Instant Demo)')
+    status = models.CharField(max_length=20, default='successful')
+    receipt_note = models.TextField(blank=True)
+    paid_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-paid_at']
+
+    def __str__(self):
+        return f"Penalty {self.transaction_id} - ₹{self.amount} ({self.booking.reference_code})"
 
 
 class Review(models.Model):
