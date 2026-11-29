@@ -26,6 +26,12 @@ else:
         "https://*.free.pinggy.net",
         "https://*.pinggy.link",
         "https://*.pinggy.net",
+        "https://*.onrender.com",
+        "https://*.railway.app",
+        "https://*.koyeb.app",
+        "https://*.pythonanywhere.com",
+        "https://*.ngrok-free.app",
+        "https://*.loca.lt",
         "http://localhost:8000",
         "http://127.0.0.1:8000",
     ]

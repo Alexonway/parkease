@@ -6,3 +6,7 @@ media/
 staticfiles/
 *.log
 .DS_Store
+temp_edge_profile/
+test_edge.html
+test_reportlab.pdf
+presentation_previews/
